@@ -45,7 +45,7 @@ module Wolf3D
     # room as the original's does.
     #
     # +zeros+ writes those places as noughts, as a clock does.
-    def draw_a_figure(value, x, y, digits:, zeros: false)
+    def draw_figure(value, x, y, digits:, zeros: false)
       return @b.draw_number(value, x, y, colour(INK), digits: digits, font: FONT) unless @art
 
       @b.draw_number value, x, y, digits: digits, leading_zeros: zeros, font: NUMERALS_FONT
@@ -53,9 +53,9 @@ module Wolf3D
 
     # A TIME, as the original writes one: two places of minutes, a colon, two places of seconds.
     def draw_clock(minutes, seconds, x, y)
-      draw_a_figure minutes, x, y, digits: 2, zeros: true
+      draw_figure minutes, x, y, digits: 2, zeros: true
       write ":", x + (2 * LETTER), y
-      draw_a_figure seconds, x + (3 * LETTER), y, digits: 2, zeros: true
+      draw_figure seconds, x + (3 * LETTER), y, digits: 2, zeros: true
     end
 
     def width_of(words)

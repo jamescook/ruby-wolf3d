@@ -100,7 +100,7 @@ module Wolf3D
     end
 
     # THE ROOMS (Rooms), counting from one so nought is Rooms::NOWHERE: every cell's, laid out like
-    # the map. The way out (FirstPerson#the_way_out_of) as the first and last cell of its run of
+    # the map. The way out (FirstPerson#exit_cells_of) as the first and last cell of its run of
     # exit tiles, first above last where a floor has none. And the totals the screen between floors
     # counts against (Tally): the men to kill at each of Guards::SETTINGS, and the treasure.
     def self.declare_rooms(slots)
@@ -249,7 +249,7 @@ module Wolf3D
 
     # FLOOR +n+'S ROOMS AND ITS WAY OUT. A floor cell's code is Level::FLOOR plus its room
     # (Level#area), and every other cell is in none. The exit tiles lie side by side in one row on
-    # the two floors that have them (FirstPerson#the_way_out_of refuses a floor where they do not).
+    # the two floors that have them (FirstPerson#exit_cells_of refuses a floor where they do not).
     def fill_rooms(n, base)
       @exit_first = -1
       @exit_last = 0
@@ -314,7 +314,7 @@ module Wolf3D
           # A man to kill on every setting from the easiest he turns up on (Guards#to_kill).
           Guards::SETTINGS.each_index { |setting| @kills[setting] += 1 if @guard_from <= setting }
           # THE MAN INSIDE THE MACHINE stands in the machine's cell from the start, waiting
-          # (Guards#with_the_man_inside), one more of the floor's guards, and no man to kill
+          # (Guards#with_hitler_inside), one more of the floor's guards, and no man to kill
           # (Enemy#counted?): the machine was. wolf4sdl: wl_act2.cpp, A_HitlerMorph.
           if @guard_kind == kind_number(:mecha)
             @guard_kind = kind_number(:hitler)

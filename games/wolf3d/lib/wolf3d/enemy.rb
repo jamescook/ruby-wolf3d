@@ -315,7 +315,7 @@ module Wolf3D
 
     # ...and the same two states of throwing for each, but for what leaves the hand: thirty units
     # of winding up and ten of follow-through, which is one throw and then back to walking.
-    def self.a_thrower(what)
+    def self.throwing(what)
       [*standing_still(THROWER_POSES, turns: false),
        *chasing_only(THROWER_POSES, closing: :throw),
        state(:shoot1, THROWER_POSES.attack[0], 30, nil, :shoot2, turns: false),
@@ -326,8 +326,8 @@ module Wolf3D
     # with recorded sound and 5 without (wl_act2.cpp), and this game's words are recorded.
     LAST_WORDS = 140
 
-    SCHABBS_STATES = [*a_thrower(:needle), *falling(THROWER_POSES, 10, second: LAST_WORDS, ends_it: true)].freeze
-    GIFT_STATES = [*a_thrower(:rocket),
+    SCHABBS_STATES = [*throwing(:needle), *falling(THROWER_POSES, 10, second: LAST_WORDS, ends_it: true)].freeze
+    GIFT_STATES = [*throwing(:rocket),
                    *falling(THROWER_POSES, 10, first: 1, second: LAST_WORDS, ends_it: true)].freeze
 
     # FETTGESICHT THROWS AND SHOOTS: a rocket, and then four rounds of the chaingun before he walks
@@ -363,7 +363,7 @@ module Wolf3D
     # THE MACHINE AND THE MAN are laid out as Hans is, and fire as he does but for the last round:
     # thirty units up and then five shots. Neither chases at the common lengths: the machine pauses
     # twice as long between its strides, and the man takes far shorter ones.
-    def self.a_burst_of_five(poses)
+    def self.burst_of_five(poses)
       a = poses.attack
       [state(:shoot1, a[0], 30, nil, :shoot2, turns: false),
        state(:shoot2, a[1], 10, nil, :shoot3, turns: false, fires: :gun),
@@ -378,7 +378,7 @@ module Wolf3D
     MECHA_STATES = [
       *standing_still(BOSS_POSES, turns: false),
       *chasing_only(BOSS_POSES, lengths: [10, 6, 8], footfall: :tread),
-      *a_burst_of_five(BOSS_POSES),
+      *burst_of_five(BOSS_POSES),
       *falling(BOSS_POSES, 10, does: { 2 => :morph })
     ].freeze
 
@@ -390,7 +390,7 @@ module Wolf3D
     HITLER_STATES = [
       state(:inside, HITLER_POSES.walk[0], 0, nil, :inside, turns: false),
       *chasing_only(HITLER_POSES, lengths: [6, 4, 2]),
-      *a_burst_of_five(HITLER_POSES),
+      *burst_of_five(HITLER_POSES),
       *falling(HITLER_POSES, 10, first: 1, second: LAST_WORDS, does: { 2 => :slurp }, ends_it: true)
     ].freeze
 
@@ -448,7 +448,7 @@ module Wolf3D
     BOSS_POINTS = 5000
 
     # WHAT THE MAN INSIDE THE MACHINE IS ON THE FLOOR: no code of his own, because the map never
-    # puts him down. See Guards#with_the_man_inside.
+    # puts him down. See Guards#with_hitler_inside.
     NO_CODE = { codes: 0, blocks: 0, harder: 0 }.freeze
 
     # WHERE THE BOSS PICTURES SIT. Checked against a real VSWAP rather than counted off the
@@ -565,7 +565,7 @@ module Wolf3D
     def pictures
       states.flat_map { |s| s.turns ? (0...POSES).map { |n| s.picture + n } : [s.picture] }
             .uniq.sort.map { |offset| first_picture + offset } + pictures_of_what_it_throws +
-        (ends_the_episode? ? [DEATH_CAM_PICTURE] : [])
+        (ends_episode? ? [DEATH_CAM_PICTURE] : [])
     end
 
     # HOW LONG ONE TAKES TO REACT once it has seen you, in the original's units: a fixed part, and a
@@ -587,7 +587,7 @@ module Wolf3D
     def counted? = !has?(:inside)
 
     # Does this one's fall end the episode? See DeathCam.
-    def ends_the_episode? = has?(:lies)
+    def ends_episode? = has?(:lies)
 
     # Which state one of these starts a floor in.
     def first_state(patrolling)
@@ -599,7 +599,7 @@ module Wolf3D
 
     # Does it count as killed before you have laid a finger on it? A ghost does: you cannot shoot it
     # and a floor with one on it can still be a hundred per cent (SpawnGhosts).
-    def killed_from_the_start? = hit_points.max.zero?
+    def killed_from_start? = hit_points.max.zero?
 
     # Which picture a state wears, as VSWAP numbers sprites.
     def picture_of(state) = first_picture + state.picture

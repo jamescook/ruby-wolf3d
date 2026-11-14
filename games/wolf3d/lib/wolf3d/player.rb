@@ -65,7 +65,7 @@ module Wolf3D
         # A NOISE THE PLAYER MADE. A gun going off is one, and so is a man crying out when you hit
         # him — the original's own flag is commented "true when shooting or screaming". A guard who
         # hears one looks your way without having to see you first, which is what turns a corridor
-        # round. See Weapons#fire_a_round and GuardMind#wound_a_guard for where it is made,
+        # round. See Weapons#fire_round and GuardMind#wound_guard for where it is made,
         # GuardMind#look for who hears it, and FirstPerson#fire for where it runs out.
         #
         # IT IS A COUNT AND NOT A FLAG, which is a difference this game has to make and the

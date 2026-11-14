@@ -99,7 +99,7 @@ module Wolf3D
     # routine that draws the guards out of that memory — and everything that routine does then
     # costs about two and a half times as much.
     def update
-      @b.call(:after_a_death) if @dying
+      @b.call(:after_death) if @dying
     end
 
     private
@@ -112,14 +112,14 @@ module Wolf3D
     #
     # Then the words, if the game is over, over the red the fizzle left. Nothing else is being
     # drawn by then.
-    def count_a_death
+    def count_death
       if @ended == 0
         if @dying.finished
           @left -= 1
           if @left > 0
             another_life
           else
-            end_the_game
+            end_game
           end
         end
       else
@@ -132,7 +132,7 @@ module Wolf3D
     # A LIFE LEFT: a fresh player, and the floor from the top (wl_game.cpp, Died).
     def another_life = @playthrough.start(:another_life)
 
-    def end_the_game
+    def end_game
       @ended = 1
       @words.changed
     end
@@ -160,7 +160,7 @@ module Wolf3D
       # a single time reaches only half the frames.
       @words = @b.keep_showing(:game_over) { paint }
 
-      @b.func(:after_a_death, fast: false) { count_a_death }
+      @b.func(:after_death, fast: false) { count_death }
     end
 
     def paint

@@ -17,7 +17,7 @@ module Wolf3DTest
 
     # WOLF3D_START's x,y,facing for the first floor's secret car (Elevator#secret_cars), facing a
     # lever beside it east or west: a lever is pulled only along the east-west axis
-    # (FirstPerson#pull_the_lever, the original's Cmd_Use).
+    # (FirstPerson#pull_lever, the original's Cmd_Use).
     def self.start
       level = Wolf3D.maps[0]
       car = Wolf3D::Elevator.new(level).secret_cars.first

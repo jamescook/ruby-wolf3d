@@ -75,14 +75,14 @@ module Wolf3D
     # A ROUTINE RATHER THAN CODE IN THE LOOP, for the reason Lives gives: the console's quick
     # memory holds 32K, the game loop's own body wants nearly all of it, and this is a few
     # hundred bytes that do nothing on all but a handful of passes in a whole game.
-    def update = @b.call(:after_a_victory)
+    def update = @b.call(:after_victory)
 
     private
 
     def declare
       @won = 0
       @lasting.keep @won
-      @b.func(:after_a_victory, fast: false) { paint_words unless @menus_end_games }
+      @b.func(:after_victory, fast: false) { paint_words unless @menus_end_games }
     end
 
     def paint_words

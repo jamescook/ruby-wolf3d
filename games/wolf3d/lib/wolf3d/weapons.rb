@@ -38,7 +38,7 @@ module Wolf3D
     # The attack under way: the stage that comes after this one, and whether the weapon acted on
     # this pass (#acted).
     game_variables :next, :acted, saved: false
-    # #which_picture and #draw_the_strips: the frame of the twenty, then where its columns begin
+    # #which_picture and #draw_strips: the frame of the twenty, then where its columns begin
     # in the row of all of them; its first column holding anything, how many columns hold
     # anything, and the column being drawn.
     game_variables :shape, :column, :wide, :at, saved: false
@@ -135,7 +135,7 @@ module Wolf3D
       if @stage < 0
         standing_ready
       else
-        carry_the_attack_on
+        continue_attack
       end
     end
 
@@ -143,7 +143,7 @@ module Wolf3D
     def draw
       return if @atlas.nil?
 
-      @b.call :draw_the_gun
+      @b.call :draw_gun
     end
 
     # A WEAPON OFF THE FLOOR. The original hands you six rounds and then the gun, and only
@@ -199,10 +199,10 @@ module Wolf3D
       @next = 0
       @acted = 0
 
-      declare_the_picture
+      declare_picture
     end
 
-    def declare_the_picture
+    def declare_picture
       return if @atlas.nil?
 
       b = @b
@@ -226,10 +226,10 @@ module Wolf3D
       # where it is DECLARED and not where it is called — so the view's own clip cannot reach in
       # here. Nothing the gun draws can leave the view, but saying so costs nothing and the
       # alternative is a rule that only holds while nobody moves the numbers.
-      b.func(:draw_the_gun) do
+      b.func(:draw_gun) do
         b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
           which_picture
-          draw_the_strips
+          draw_strips
         end
       end
     end
@@ -241,7 +241,7 @@ module Wolf3D
       @shape += @stage + 1 if @stage >= 0
     end
 
-    def draw_the_strips
+    def draw_strips
       b = @b
       @column = @first_column[@shape]
       @wide = @last_column[@shape] - @column + 1
@@ -266,8 +266,8 @@ module Wolf3D
     # That is why leaning on the trigger of a chain gun locks you into the chain gun.
     def standing_ready
       put_back_what_you_chose
-      change_the_weapon
-      start_an_attack
+      change_weapon
+      start_attack
     end
 
     # A gun that ran dry put the knife in your hands and left your CHOICE alone, so the moment a
@@ -295,11 +295,11 @@ module Wolf3D
     #
     # It wraps at the end, so a cycle reaches everything you are carrying; there are four of
     # them at most, and the knife is one, so nothing is ever more than three presses away.
-    def change_the_weapon
-      take_the_next_one if @player.ammo > 0 && @b.pressed(:select)
+    def change_weapon
+      take_next_weapon if @player.ammo > 0 && @b.pressed(:select)
     end
 
-    def take_the_next_one
+    def take_next_weapon
       @chosen = @in_hand + 1
       @chosen = KNIFE if @chosen > @best
       @in_hand = @chosen
@@ -307,7 +307,7 @@ module Wolf3D
 
     # THE TRIGGER, read on its edge, so holding it down does not start a second attack — the two
     # automatics repeat from inside the attack itself rather than from another press.
-    def start_an_attack
+    def start_attack
       if @b.pressed(:b)
         @stage = 0
         @wait = STAGE_PASSES
@@ -317,25 +317,25 @@ module Wolf3D
     # ...and once one has started it runs itself. A stage acts as it ENDS, which is the
     # original's own arrangement and is what lets a stage send the attack backwards: the arm
     # that acts is also the arm that says where to go next.
-    def carry_the_attack_on
+    def continue_attack
       @wait -= 1
       if @wait <= 0
         @wait = STAGE_PASSES
         @next = @stage + 1
-        the_weapon_acts if @stage == FIRES
-        the_automatics_carry_on if @stage == REPEATS
+        use_weapon if @stage == FIRES
+        repeat_automatic_fire if @stage == REPEATS
         @stage = @next
-        finish_the_attack if @stage >= STAGES
+        finish_attack if @stage >= STAGES
       end
     end
 
     # The weapon does its one thing: the knife goes in, and everything else fires a round.
-    def the_weapon_acts
+    def use_weapon
       if @in_hand == KNIFE
         @acted = 1
         @sounds&.play_adlib_named(:knife)
       else
-        fire_a_round
+        fire_round
       end
     end
 
@@ -346,13 +346,13 @@ module Wolf3D
     # A GUN IS HEARD WHETHER OR NOT IT HITS ANYTHING, which is where the original puts it too:
     # GunAttack says so before it has even looked for a target. That is a noise a guard hears. The
     # knife's swing is a sound too, but one that meets nothing is no noise to a guard, and one that
-    # lands makes its noise where the man cries out (GuardMind#wound_a_guard).
-    def fire_a_round
+    # lands makes its noise where the man cries out (GuardMind#wound_guard).
+    def fire_round
       if @player.ammo > 0
         @player.ammo -= 1
         @acted = 1
         @player.noise = FP::HEARD_FOR
-        the_gun_is_heard
+        play_gun_sound
         @in_hand = KNIFE if @player.ammo == 0
       end
     end
@@ -360,19 +360,19 @@ module Wolf3D
     # THE ONE LINE THAT SEPARATES THE TWO AUTOMATICS. Both go back to the firing stage while the
     # button is held; the chain gun fires on the way past as well, so it puts out two rounds in
     # the time the machine gun puts out one.
-    def the_automatics_carry_on
-      fire_a_round if @in_hand == CHAIN_GUN
+    def repeat_automatic_fire
+      fire_round if @in_hand == CHAIN_GUN
       @next = FIRES if @in_hand >= MACHINE_GUN && @player.ammo > 0 && @b.held(:b)
     end
 
-    def finish_the_attack
+    def finish_attack
       @stage = AT_REST
       @in_hand = @chosen if @player.ammo > 0
     end
 
     # Each gun has its own recording, which is the one place a machine gun and a chain gun
     # differ to the ear.
-    def the_gun_is_heard
+    def play_gun_sound
       @sounds&.gun(@in_hand - PISTOL)
     end
   end

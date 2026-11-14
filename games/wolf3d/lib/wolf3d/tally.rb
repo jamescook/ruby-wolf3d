@@ -324,7 +324,7 @@ module Wolf3D
     def draw_floor_figures
       left = @lettering.centred(FLOOR + ("0" * @floor_digits))
       @lettering.write FLOOR, left, FLOOR_Y
-      @lettering.draw_a_figure @floor_number[@floor], left + @lettering.width_of(FLOOR), FLOOR_Y, digits: @floor_digits
+      @lettering.draw_figure @floor_number[@floor], left + @lettering.width_of(FLOOR), FLOOR_Y, digits: @floor_digits
       @lettering.write HEADING, @lettering.centred(HEADING), COMPLETED_Y
       draw_bonus
       draw_label TIME, CLOCK_X, TIME_Y
@@ -339,13 +339,13 @@ module Wolf3D
     def draw_ratio(name, label, row)
       y = RATIOS_Y + (row * LETTER)
       draw_label label, FIGURES_X, y
-      @lettering.draw_a_figure @shown[name], FIGURES_X, y, digits: 3 if @stage >= COUNTING_KILLS + row
+      @lettering.draw_figure @shown[name], FIGURES_X, y, digits: 3 if @stage >= COUNTING_KILLS + row
       @lettering.write "%", PERCENT_X, y
     end
 
     def draw_bonus
       draw_label BONUS, BONUS_X, BONUS_Y
-      @lettering.draw_a_figure @shown_bonus, BONUS_X, BONUS_Y, digits: BONUS_DIGITS
+      @lettering.draw_figure @shown_bonus, BONUS_X, BONUS_Y, digits: BONUS_DIGITS
     end
 
     def draw_label(label, figure_x, y)

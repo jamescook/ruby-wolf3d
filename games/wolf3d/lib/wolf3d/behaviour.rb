@@ -131,7 +131,7 @@ module Wolf3D
     # WHETHER THE MAN IS ON THIS CARTRIDGE, and the state he waits in and the one he comes out to.
     def man_inside? = @kinds.any? { |kind| kind.name == :hitler }
     def inside = number_of(:hitler, :inside)
-    def out_of_the_machine = number_of(:hitler, :chase1)
+    def out_of_machine = number_of(:hitler, :chase1)
 
     # HOW WIDE A TABLE OF STATE NUMBERS HAS TO BE. Every kind on one cartridge goes past a byte, and
     # one with fewer keeps the byte.
@@ -145,7 +145,7 @@ module Wolf3D
     def any?(job) = @states.any? { |s| s.think == job || s.fires == job }
 
     # Does the thing in this state end the episode by falling?
-    def ends_the_episode_from(number) = kind_at(number).ends_the_episode? ? 1 : 0
+    def ends_episode_from(number) = kind_at(number).ends_episode? ? 1 : 0
 
     # Does anything on this cartridge throw something?
     def throws? = Enemy::THROWN.any? { |what| any?(what) }

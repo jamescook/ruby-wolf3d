@@ -39,7 +39,7 @@ module Wolf3D
                    :done, :line_middle, saved: false
     # The cell being asked about, by the line walk, #cell_open and the box test: its column and row,
     # its index in the map, what the map holds there, and the slot of the door or push wall in it.
-    # #measure_distance and #hit_the_target borrow @cellx and @celly for whole-cell distances.
+    # #measure_distance and #hit_target borrow @cellx and @celly for whole-cell distances.
     game_variables :cellx, :celly, :spot, :ahead, :slot, saved: false
     # TryWalk (#walk_if_clear, #check_diagonal_sides): the cell he stands in, and the door
     # (slot + 1) a shut door in the way would have him wait at.
@@ -247,7 +247,7 @@ module Wolf3D
       # ...and what killing it is worth, and what it leaves lying where it fell.
       @points_of = b.table :guard_points, rows.map { |n| @behaviour.points_from(n) }, width: :half
       @leaves_of = b.table :guard_leaves, rows.map { |n| @behaviour.leaves_from(n) }, width: :byte
-      @ends_episode = b.table(:guard_ends_episode, rows.map { |n| @behaviour.ends_the_episode_from(n) }, width: :byte) if @cam
+      @ends_episode = b.table(:guard_ends_episode, rows.map { |n| @behaviour.ends_episode_from(n) }, width: :byte) if @cam
       # HOW LONG IT TAKES TO REACT, the fixed part and what a random byte is divided by.
       @reacts_at = b.table :guard_reacts_at, rows.map { |n| @behaviour.reaction_from(n).first }, width: :byte
       @reacts_over = b.table :guard_reacts_over, rows.map { |n| @behaviour.reaction_from(n).last }, width: :byte
@@ -282,13 +282,13 @@ module Wolf3D
       @width = @this_floor.width
       @reach = reach
 
-      declare_the_scratch
+      declare_scratch
       # The two pieces asked for from many places, each emitted once. See where each is defined
       # for what that is worth and why it can be done at all.
-      declare_the_line_walk
-      declare_the_walkable_test
+      declare_line_walk
+      declare_walkable_test
       declare_what_is_thrown
-      declare_the_jobs
+      declare_jobs
 
       # WHOSE TURN IT IS. Flipped each time this routine runs, and a guard thinks on the turns
       # that match his — so half of them think each time and a guard is thought about every
@@ -328,7 +328,7 @@ module Wolf3D
       [(16 * Enemy::TICKS_PER_THINK / Enemy::SCALE) / away, CHANCES].min
     end
 
-    def declare_the_scratch
+    def declare_scratch
       b = @b
       @state = 0
       @job = 0
@@ -413,12 +413,12 @@ module Wolf3D
       #
       # `|` AND NOT `||`, because this runs for half the guards every pass. The right side reads a
       # list, so `||` would keep its answer in a variable of its own to skip it. `|` is one test.
-      thinks_it_through(guard) if (guard.awake == 1) | @rooms.open_to_the_player?(guard.x, guard.y)
+      thinks_it_through(guard) if (guard.awake == 1) | @rooms.open_to_player?(guard.x, guard.y)
     end
 
     def thinks_it_through(guard)
       @state = guard.state
-      step_the_state(guard)
+      step_state(guard)
 
       # EXACTLY ONE OF THESE RUNS. They are the arms of one choice — a guard is standing, or
       # walking his beat, or coming after you, or (a dog) hunting you down.
@@ -438,7 +438,7 @@ module Wolf3D
     # the walk, the four came to one routine of nearly all the console's quick memory, which it
     # could never be given, so all of it ran from the cartridge. Apart, each is placed on its own
     # merits, and the one a fight spends its time in can go where it runs faster.
-    def declare_the_jobs
+    def declare_jobs
       @pool.func(:guard_try_dir) { |guard| walk_if_clear(guard) }
       @pool.func(:guard_select_dodge_dir) { |guard| select_dodge_dir(guard) }
       @pool.func(:guard_select_chase_dir) { |guard| select_chase_dir(guard) }
@@ -457,18 +457,18 @@ module Wolf3D
     # WHAT IS IN THE AIR IS DECLARED HERE, between the tests it borrows and the jobs that throw it. A
     # cartridge where nobody throws anything has none of it.
     def declare_what_is_thrown
-      declare_the_box_test if @behaviour.throws? || @cam
+      declare_box_test if @behaviour.throws? || @cam
       return unless @behaviour.throws?
 
       @thrown = Thrown.new(build: @b, mind: self, player: @player, things: @things, lasting: @lasting)
     end
 
-    def declare_the_box_test
+    def declare_box_test
       @blocked = 0
       @boxx = 0.0
       @boxy = 0.0
       @boxsize = 0.0
-      @b.func(:is_a_box_in_something_solid) do
+      @b.func(:test_box_blocked) do
         @blocked = 0
         [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]].each do |(across, down)|
           @cellx = (@boxx + (@boxsize * across)).to_i
@@ -486,14 +486,14 @@ module Wolf3D
     # A state with no length never runs down — that is how standing goes on forever. One step a
     # think is enough for every other: the shortest state in the table is nine of these units
     # long and a think is worth six, so a think can never step clean over one.
-    def step_the_state(guard)
+    def step_state(guard)
       if @ticks_of[@state] > 0
         guard.ticks -= Enemy::TICKS_PER_THINK
         if guard.ticks <= 0
           # The shot leaves as he LEAVES the state he aimed in, which is where the original
           # hangs it: aiming, firing and lowering the arm are three pictures and the bullet
           # belongs to the join between the second and the third.
-          attack_the_player(guard)
+          attack_player(guard)
           guard.state = @becomes_of[@state]
           guard.ticks += @ticks_of[guard.state]
         end
@@ -503,12 +503,12 @@ module Wolf3D
     # A GUN OR A SET OF TEETH, OR SOMETHING THROWN, and which is a column of the state table like
     # everything else. A cartridge with no dogs on it asks nothing about teeth, and one with nobody
     # to throw anything asks nothing about that.
-    def attack_the_player(guard)
+    def attack_player(guard)
       @blow = @attacks_of[@state]
-      fire_at_the_player(guard) if @blow == WITH_A_GUN
-      bite_the_player(guard) if @blow == WITH_TEETH if @behaviour.any?(:teeth)
+      fire_at_player(guard) if @blow == WITH_A_GUN
+      bite_player(guard) if @blow == WITH_TEETH if @behaviour.any?(:teeth)
       @thrown.throw_from(guard, @blow - FIRST_THROWN) if @blow >= FIRST_THROWN if @thrown
-      let_the_man_out(guard) if @blow == MORPHS if @behaviour.man_inside?
+      hitler_morph(guard) if @blow == MORPHS if @behaviour.man_inside?
       @cam.he_is_down(guard) if @blow == FINISHED if @cam
       cry_out if @blow == CRIES_OUT if @sounds
       tread(guard) if @blow == TREADS if @behaviour.any?(:tread) && @sounds
@@ -539,13 +539,13 @@ module Wolf3D
     def tread(guard)
       return @sounds.tread if @rooms.nil?
 
-      @sounds.tread if @rooms.open_to_the_player?(guard.x, guard.y)
+      @sounds.tread if @rooms.open_to_player?(guard.x, guard.y)
     end
 
     # THE MACHINE IS DOWN AND THE MAN GETS OUT, where it stands and going the way it was going
     # (A_HitlerMorph). He has been on the floor all along, so nothing is made: he is found by the
     # state he waits in. His own hit points were set when the floor started.
-    def let_the_man_out(machine)
+    def hitler_morph(machine)
       @pool.each do |man|
         if man.state == @behaviour.inside
           man.x = machine.x
@@ -553,8 +553,8 @@ module Wolf3D
           man.dir = machine.dir
           man.togo = machine.togo
           man.door = machine.door
-          man.state = @behaviour.out_of_the_machine
-          man.ticks = @ticks_of[@behaviour.out_of_the_machine]
+          man.state = @behaviour.out_of_machine
+          man.ticks = @ticks_of[@behaviour.out_of_machine]
           man.awake = 1
         end
       end
@@ -569,15 +569,15 @@ module Wolf3D
       @boxx = x
       @boxy = y
       @boxsize = size
-      @b.call :is_a_box_in_something_solid
+      @b.call :test_box_blocked
       @blocked == 1
     end
 
     # A THROWN THING HAS REACHED YOU. +shot+ stands where a guard stands in what follows, so a death
     # by rocket turns to face the rocket, as the original's does.
-    def hit_the_player(shot, blow)
+    def hit_player(shot, blow)
       @wound = blow
-      take_it_out_of_the_player(shot)
+      take_damage(shot)
     end
 
     # THE DEATH CAM HAS LINED UP, and the body in slot +boss+ gets up and falls again: from the first
@@ -596,14 +596,14 @@ module Wolf3D
     # no line of sight to walk and no distance to fall off with: it is near enough or it is not,
     # and what it takes is a byte of randomness shifted down four. Which is why a dog at your
     # feet is worse than a guard across the room, and why backing away from one works.
-    def bite_the_player(guard)
+    def bite_player(guard)
       @sounds&.bites
       @dx = @player.x - guard.x
       @dy = @player.y - guard.y
       if @dx.abs <= Guards::BITE_REACH && @dy.abs <= Guards::BITE_REACH
         if @b.rand(0..CHANCES - 1) < Guards::BITE_CHANCE
           @wound = @b.rand(0..CHANCES - 1) / Guards::BITE_SHIFT
-          take_it_out_of_the_player(guard)
+          take_damage(guard)
         end
       end
     end
@@ -615,7 +615,7 @@ module Wolf3D
     #
     # What it does when it lands falls off with distance too, so a guard across the room does
     # almost nothing and one in your face does real harm.
-    def fire_at_the_player(guard)
+    def fire_at_player(guard)
       # HEARD WHETHER OR NOT IT LANDS, and before either question is asked. A guard fires; the
       # chance and the line of sight decide what it does to you, not whether he pulled.
       @sounds&.say(@fires_says[@state])
@@ -628,17 +628,17 @@ module Wolf3D
         @odds = CHANCES - (@away * 8)
         @odds = CHANCES - (@away * 16) if guard.shown == 1
         @odds -= RUNNING_DODGE if @player.running == 1
-        wound_the_player(guard) if @b.rand(0..CHANCES - 1) < @odds
+        wound_player(guard) if @b.rand(0..CHANCES - 1) < @odds
       end
     end
 
     # WHAT A SHOT THAT LANDS TAKES OFF YOU, by distance: a byte of randomness shifted down twice
     # inside two cells, three times inside four, four times beyond.
-    def wound_the_player(guard)
+    def wound_player(guard)
       @wound = @b.rand(0..CHANCES - 1) / 4
       @wound = @b.rand(0..CHANCES - 1) / 8 if @away >= 2
       @wound = @b.rand(0..CHANCES - 1) / 16 if @away >= 4
-      take_it_out_of_the_player(guard)
+      take_damage(guard)
     end
 
     # THE BLOW THAT TAKES THE LAST OF THE HEALTH IS THE ONE THE DEATH NEEDS TO KNOW ABOUT, and
@@ -651,7 +651,7 @@ module Wolf3D
     #
     # AND NOTHING HURTS YOU ONCE THE DEATH CAM HAS STARTED, which the original tests before anything
     # else about a wound (TakeDamage, wl_agent.cpp): you are not there any more.
-    def take_it_out_of_the_player(guard)
+    def take_damage(guard)
       gently
       @wound = 0 if @cam.stage > 0 if @cam
       @player.health -= @wound
@@ -725,20 +725,20 @@ module Wolf3D
     # read, and on the overwhelming majority of passes there is no noise to ask about.
     def heard_or_saw(guard)
       @clear = 0
-      a_noise_reaches(guard) if @player.noise > 0 && guard.ambush == 0
+      hears_noise(guard) if @player.noise > 0 && guard.ambush == 0
       # ...and if it did not reach him, he is back to looking, which is what he was doing anyway.
       can_see(guard) if @clear == 0
     end
 
     # A floor whose rooms are never shut off from each other — one room, or no doors to join two
     # with — has nothing to ask, and everyone on it hears everything.
-    def a_noise_reaches(guard)
+    def hears_noise(guard)
       if @rooms.nil?
         @clear = 1
         return
       end
 
-      @clear = 1 if @rooms.open_to_the_player?(guard.x, guard.y)
+      @clear = 1 if @rooms.open_to_player?(guard.x, guard.y)
     end
 
     # He has seen you: he breaks into a chase, and from here he moves several times as fast —
@@ -812,7 +812,7 @@ module Wolf3D
       @b.call :check_line
     end
 
-    def declare_the_line_walk
+    def declare_line_walk
       @b.func(:check_line) { check_line }
     end
 
@@ -930,14 +930,14 @@ module Wolf3D
     def patrol(guard)
       look(guard)
       if @think_of[guard.state] == PATROL
-        choose_a_patrol_way(guard) if guard.togo <= 0.0
+        choose_patrol_way(guard) if guard.togo <= 0.0
         walk(guard, patrolling: true)
       end
     end
 
     # A turning point under his feet sends him a new way; without one he carries straight on.
     # Either way he only sets off if he can actually get there.
-    def choose_a_patrol_way(guard)
+    def choose_patrol_way(guard)
       @way = @arrow[@this_floor.map_index(guard.x.to_i, guard.y.to_i)]
       guard.dir = @way if @way < Guards::NOWHERE
       @picked = 0
@@ -953,7 +953,7 @@ module Wolf3D
     # And with a clear line at you he may stop to take a shot, and if he does not, he sidesteps
     # rather than closing straight down that line.
     def chase(guard)
-      take_a_shot(guard)
+      take_shot(guard)
       if @think_of[guard.state] == CHASE
         @dodging = @clear
         select_chase_or_dodge_dir(guard) if guard.togo <= 0.0
@@ -1005,7 +1005,7 @@ module Wolf3D
       @dx = @player.x - guard.x
       @dy = @player.y - guard.y
       if @dx.abs < TOUCHING && @dy.abs < TOUCHING
-        touch_the_player(guard)
+        touch_player(guard)
       else
         @dodging = 0
         select_chase_or_dodge_dir(guard) if guard.togo <= 0.0
@@ -1014,15 +1014,15 @@ module Wolf3D
     end
 
     # ...and only across a room you are in, for a wall can have a ghost a cell from you on the far side.
-    def touch_the_player(guard)
+    def touch_player(guard)
       return wound_by_touch(guard) if @rooms.nil?
 
-      wound_by_touch(guard) if @rooms.open_to_the_player?(guard.x, guard.y)
+      wound_by_touch(guard) if @rooms.open_to_player?(guard.x, guard.y)
     end
 
     def wound_by_touch(guard)
       @wound = TOUCH_WOUND
-      take_it_out_of_the_player(guard)
+      take_damage(guard)
     end
 
     # WITH NO ROOM IN THE AIR IT DOES NOT TRY, which is the original's `objfreelist`.
@@ -1077,7 +1077,7 @@ module Wolf3D
       start_attacking(guard) if @dx.abs <= @jump_from && @dy.abs <= @jump_from
     end
 
-    def take_a_shot(guard)
+    def take_shot(guard)
       @dx = @player.x - guard.x
       @dy = @player.y - guard.y
       line_of_sight(guard)
@@ -1270,11 +1270,11 @@ module Wolf3D
     # picking a way to go tries as many as eight of them, and each try used to emit the whole
     # question again. It reads and writes nothing but working room, so it needs nothing passed
     # to it at all — the caller says which cell in @cellx and @celly, which it was doing anyway.
-    def free_to_walk = @b.call(:can_a_guard_walk_there)
+    def free_to_walk = @b.call(:test_guard_walk)
 
-    def declare_the_walkable_test
+    def declare_walkable_test
       @b.func(:check_cell_open) { cell_open }
-      @b.func(:can_a_guard_walk_there) do
+      @b.func(:test_guard_walk) do
         @b.call :check_cell_open
         @pool.each { |man| refuse_cell_of(man) } if @clear == 1
       end
@@ -1413,9 +1413,9 @@ module Wolf3D
       @target = NOBODY
       @nearest = FAR_AWAY
 
-      @pool.each { |guard| consider_as_a_target(guard) }
+      @pool.each { |guard| consider_target(guard) }
 
-      hit_the_target(with_knife) if @target != NOBODY
+      hit_target(with_knife) if @target != NOBODY
     end
 
     private
@@ -1439,7 +1439,7 @@ module Wolf3D
     # ASKED BEFORE HIS HEALTH, and nested rather than joined with `&`, so that the guard it turns
     # away costs one list read instead of two: most of a floor is men who are alive and not on
     # the screen, and the bodies are the few.
-    def consider_as_a_target(guard)
+    def consider_target(guard)
       measure_in_sights(guard) if guard.shown == 1 && guard.hp > 0
     end
 
@@ -1463,7 +1463,7 @@ module Wolf3D
     # HOW BADLY THE MAN IN THE SIGHTS IS HURT. How far away he is decides it, in whole cells,
     # and the weapon does not — every gun in this game does the same damage, so a chain gun is
     # not a harder-hitting pistol, it is more pistol shots.
-    def hit_the_target(with_knife)
+    def hit_target(with_knife)
       x = @pool.field_ref(:x, @target)
       y = @pool.field_ref(:y, @target)
       @cellx = (@player.x.to_i - x.to_i)
@@ -1482,7 +1482,7 @@ module Wolf3D
         check_line_from(x, y)
         roll_gun_wound if @clear == 1
       end
-      wound_a_guard if @wound > 0
+      wound_guard if @wound > 0
     end
 
     # ...AND WHAT A GUN DOES, by distance, where the third case can miss outright: past four
@@ -1514,7 +1514,7 @@ module Wolf3D
     #
     # HIS FIELDS ARE KEPT IN A HASH because a name holds a value, so `hp -= @wound` on a local would
     # leave the guard as he was. A write to a slot of the Hash reaches the field.
-    def wound_a_guard
+    def wound_guard
       hit = %i[hp state ticks togo noticed].to_h { |field| [field, @pool.field_ref(field, @target)] }
 
       # A MAN WHO IS HIT CRIES OUT, and that is a noise like a gunshot — the original's own flag
@@ -1530,7 +1530,7 @@ module Wolf3D
         # over — a state number is what says which kind he is, and in a moment it will say he is
         # a body instead.
         @scoring.pay(@points_of[hit[:state]])
-        @cam.remember_the_spot if @ends_episode[hit[:state]] == 1 if @cam
+        @cam.remember_spot if @ends_episode[hit[:state]] == 1 if @cam
         @left = @leaves_of[hit[:state]]
         @blow = @fall_of[hit[:state]]
         hit[:state] = @blow
@@ -1541,7 +1541,7 @@ module Wolf3D
         # ...and he leaves what he was carrying in the cell he fell in, which is the loop the
         # whole game runs on: shoot a guard, take what he was carrying, shoot the next one. Half
         # a clip from most of them, a machine gun from an SS, and nothing at all from a dog.
-        @pickups&.a_guard_fell(@target, leaving: @left)
+        @pickups&.drop_guard_item(@target, leaving: @left)
       else
         # BEING SHOT AT COUNTS AS BEING SEEN, whatever the thing does about the wound itself —
         # the original rouses one that had not noticed you BEFORE it asks which kind it is. So
@@ -1596,7 +1596,7 @@ module Wolf3D
           guard.y = guard.y.to_i.to_f + 0.5
           guard.togo = 0.0
           if patrolling
-            choose_a_patrol_way(guard)
+            choose_patrol_way(guard)
           elsif backing_off
             @b.call :guard_select_chase_or_run_dir
           else
@@ -1621,9 +1621,9 @@ module Wolf3D
 
       @man_x = guard.x + (2.0 * @step_x[guard.dir].to_f)
       @man_y = guard.y + (2.0 * @step_y[guard.dir].to_f)
-      if @rooms.open_to_the_player?(guard.x, guard.y)
+      if @rooms.open_to_player?(guard.x, guard.y)
         @sounds&.door_opens
-      elsif @rooms.open_to_the_player?(@man_x, @man_y)
+      elsif @rooms.open_to_player?(@man_x, @man_y)
         @sounds&.door_opens
       end
     end

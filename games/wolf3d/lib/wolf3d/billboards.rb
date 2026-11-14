@@ -19,24 +19,24 @@ module Wolf3D
   # and what he is thinking about is the mind's business, and the view's own business is walls.
   class Billboards
     # WORKING ROOM, every name below: one frame's, and given its first number in
-    # #declare_the_scratch in the same groups.
+    # #declare_scratch in the same groups.
     #
     # Where a thing stands from the eye (#place, #size_it_on_screen): its offset from the player,
     # how far in front and to the side that comes to, and the size one over that distance gives.
     # wolf4sdl: wl_draw.cpp, TransformActor's gx/gy, nx/ny and scale.
     game_variables :rx, :ry, :fwd, :sideways, :scale, saved: false
-    # What one thing comes to on screen, which the queue keeps (#size_it_on_screen, #pick_a_pose):
+    # What one thing comes to on screen, which the queue keeps (#size_it_on_screen, #pick_pose):
     # its picture, which of eight ways round it shows, where it lands across, how tall it stands
     # and its top row. wolf4sdl: wl_draw.cpp, visobj_t's shapenum, viewx and viewheight.
     game_variables :shape, :pose, :cx, :theight, :ttop, saved: false
     # The strips of the screen its square covers, and whether any of them is in front of the walls
-    # (#covers_any_strips, #in_front_of_the_walls). +shows+ outlives the frame's drawing: a guard
+    # (#covers_any_strips, #in_front_of_walls). +shows+ outlives the frame's drawing: a guard
     # reads it to know he was seen.
     game_variables :lstrip, :s0, :s1, :shows, saved: false
-    # The queue, furthest first (#add_it_to_the_queue, #draw_the_queue): how many are in it, and
+    # The queue, furthest first (#add_to_queue, #draw_queue): how many are in it, and
     # the slot being moved along.
     game_variables :seen, :at, saved: false
-    # Drawing one thing (#read_the_shape, #any_of_it_on_screen, #draw_the_strips, #draw_a_strip):
+    # Drawing one thing (#read_shape, #any_of_it_on_screen, #draw_strips, #draw_strip):
     # the picture's first and last columns and rows that hold anything, the rows of the screen
     # those come to, and the walk across the picture strip by strip.
     game_variables :pfirst, :plast, :ptop, :pbottom, :band_top, :band_bottom, :tex, :tstep, :tstrip, :tcol,
@@ -117,10 +117,10 @@ module Wolf3D
     # the bottom with a hole between, and a guard standing in that hole is looked at THROUGH it.
     def draw
       @seen = 0
-      look_at_the_scenery
+      look_at_scenery
       # Which way the eye is pointing was worked out once for the frame already, before the
       # guards thought — the shot needed it too.
-      @pool&.each { |guard| look_at_a_guard(guard) }
+      @pool&.each { |guard| look_at_guard(guard) }
       @thrown&.pool&.each { |shot| look_at_something_thrown(shot) }
       look_at_bj if @march
       @b.call :draw_what_is_on_screen
@@ -128,12 +128,12 @@ module Wolf3D
 
     # THE WORDS DEATH CAM, a thing as tall as the view standing in the middle of it, over everything
     # and in the place of the gun (DrawPlayerWeapon, wl_draw.cpp).
-    def draw_the_death_cam_banner
+    def draw_death_cam_banner
       @theight = FP::VIEW_H + 1
       @cx = FP::ACROSS / 2
       @ttop = 0
       @shape = @banner
-      @b.call :draw_a_standing_thing
+      @b.call :draw_standing_thing
     end
 
     private
@@ -142,7 +142,7 @@ module Wolf3D
 
     def declare
       b = @b
-      declare_the_scratch
+      declare_scratch
       @pictures.declare_things(@things)
 
       @depth = b.list :_seen_at, capacity: FP::COLUMNS
@@ -167,7 +167,7 @@ module Wolf3D
 
       declare_scenery
       declare_what_guards_leave
-      declare_the_guards
+      declare_guards
 
       # DRAWING ONE OF THEM IS A ROUTINE, and it has to be. It is by far the biggest piece of
       # code here, and a guard and a lamp want every word of it — so written straight it lands
@@ -192,12 +192,12 @@ module Wolf3D
       #
       # MEASURED, on the fixture floor: without this the cartridge went from thirty passes a
       # second to twenty the moment sound was switched on, with nothing playing. With it, thirty
-      # either way. What it displaces instead is :remember_a_standing_thing, which measurement
+      # either way. What it displaces instead is :remember_standing_thing, which measurement
       # says costs less.
-      b.func(:draw_a_standing_thing, fast: true) do
+      b.func(:draw_standing_thing, fast: true) do
         b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
-          read_the_shape
-          draw_the_strips if any_of_it_on_screen
+          read_shape
+          draw_strips if any_of_it_on_screen
         end
       end
 
@@ -207,8 +207,8 @@ module Wolf3D
       # two copies of this were enough to spend. Nothing about the game changes when that
       # happens except that all of it runs from the cartridge, at about two and a half times
       # the price.
-      b.func(:remember_a_standing_thing) { remember_a_standing_thing }
-      b.func(:draw_what_is_on_screen) { draw_the_queue }
+      b.func(:remember_standing_thing) { remember_standing_thing }
+      b.func(:draw_what_is_on_screen) { draw_queue }
     end
 
     # WORKING ROOM: where a thing is relative to the eye, and what that comes to on screen — a
@@ -219,7 +219,7 @@ module Wolf3D
     # memory the framework keeps the busiest routines in, so twenty variables a floor never
     # reads are twenty variables' worth of room the ray walk does not get. It measured as a
     # frame's worth of difference on a floor with nothing standing in it.
-    def declare_the_scratch
+    def declare_scratch
       # Where it stands from the eye.
       @rx = 0.0
       @ry = 0.0
@@ -325,7 +325,7 @@ module Wolf3D
       @drop_shape = @b.table :guard_left, shapes.map { |at| at || 0 }, width: :half
     end
 
-    def declare_the_guards
+    def declare_guards
       return if @pool.nil?
 
       # WHICH WAY A GUARD IS POINTING, as this view counts angles. The original numbers its
@@ -364,7 +364,7 @@ module Wolf3D
 
     # Where a picture starts and stops holding anything, both ways, and where its columns begin
     # in the row of them.
-    def read_the_shape
+    def read_shape
       @pfirst = @first_column[@shape]
       @plast = @last_column[@shape]
       @ptop = @first_row[@shape]
@@ -392,10 +392,10 @@ module Wolf3D
     # off to one side, and what they pay for that is the one comparison below: whether the piece
     # is in front of the eye at all. Everything dearer than that happens only for the ones that
     # can be seen.
-    def look_at_the_scenery
+    def look_at_scenery
       return if @piece_x.nil?
 
-      @b.repeat(@this_floor.piece_count) { |piece| look_at_a_piece(piece) }
+      @b.repeat(@this_floor.piece_count) { |piece| look_at_piece(piece) }
     end
 
     # One piece of scenery: the same billboard a guard is, with nothing to decide. Its picture
@@ -419,14 +419,14 @@ module Wolf3D
     # room you can see into is a room whose door is open, and an open door is exactly what makes
     # a room open here. The one other way in, a wall that slides, is dealt with where the rooms
     # are joined.
-    def look_at_a_piece(piece)
-      return look_closely_at_a_piece(piece) if @rooms.nil?
+    def look_at_piece(piece)
+      return look_closely_at_piece(piece) if @rooms.nil?
 
       at = @this_floor.piece(piece)
-      look_closely_at_a_piece(piece) if @rooms.open?(@piece_room[at])
+      look_closely_at_piece(piece) if @rooms.open?(@piece_room[at])
     end
 
-    def look_closely_at_a_piece(piece)
+    def look_closely_at_piece(piece)
       at = @this_floor.piece(piece)
       place(@piece_x[at], @piece_y[at], SCENERY_NUDGE)
       if @fwd > NEAREST
@@ -435,7 +435,7 @@ module Wolf3D
         if @pickups.still_there(piece)
           size_it_on_screen
           @shape = @piece_shape[at]
-          @b.call :remember_a_standing_thing
+          @b.call :remember_standing_thing
         end
       end
     end
@@ -448,8 +448,8 @@ module Wolf3D
     #
     # SO IT IS KEPT RATHER THAN THROWN AWAY, and it is read twice on the pass after this one.
     # Whether the player can see him decides how well he shoots (a guard you have your eye on
-    # misses more often, because you could be dodging — GuardMind#fire_at_the_player), and
-    # whether the player's own shot considers him at all (GuardMind#consider_as_a_target). The
+    # misses more often, because you could be dodging — GuardMind#fire_at_player), and
+    # whether the player's own shot considers him at all (GuardMind#consider_target). The
     # original hangs both off one flag in the same way, FL_VISABLE, set by the renderer where it
     # queues an actor to be drawn (wl_draw.cpp) and read in T_Shoot and in GunAttack.
     #
@@ -457,10 +457,10 @@ module Wolf3D
     # for exactly the same reason.
     #
     # THE MAN INSIDE THE MACHINE IS NOT LOOKED AT, on the one cartridge that has him.
-    def look_at_a_guard(guard)
-      return look_closely_at_a_guard(guard) unless @mind.behaviour.man_inside?
+    def look_at_guard(guard)
+      return look_closely_at_guard(guard) unless @mind.behaviour.man_inside?
 
-      look_closely_at_a_guard(guard) if guard.state != @mind.behaviour.inside
+      look_closely_at_guard(guard) if guard.state != @mind.behaviour.inside
     end
 
     # WHAT IS THROWN IS PUT ON THE SCREEN LIKE ANYTHING ELSE STANDING IN THE ROOM. A rocket shows the
@@ -471,7 +471,7 @@ module Wolf3D
         size_it_on_screen
         pick_which_of_eight(shot.dir)
         @shape = @thrown.shape_of[shot.row] + (@pose * @thrown.turns_of[shot.row])
-        @b.call :remember_a_standing_thing
+        @b.call :remember_standing_thing
       end
     end
 
@@ -482,12 +482,12 @@ module Wolf3D
         if @fwd > NEAREST
           size_it_on_screen
           @shape = @march.picture
-          @b.call :remember_a_standing_thing
+          @b.call :remember_standing_thing
         end
       end
     end
 
-    def look_closely_at_a_guard(guard)
+    def look_closely_at_guard(guard)
       place(guard.x, guard.y, NUDGE)
       guard.shown = 0
 
@@ -495,8 +495,8 @@ module Wolf3D
       # comparison is what a guard on the far side of the floor pays.
       if @fwd > NEAREST
         size_it_on_screen
-        pick_a_pose(guard)
-        @b.call :remember_a_standing_thing
+        pick_pose(guard)
+        @b.call :remember_standing_thing
         if @shows == 1
           guard.shown = 1
           # HE HAS BEEN SEEN, and from here he thinks wherever he stands rather than only while
@@ -509,16 +509,16 @@ module Wolf3D
         # ...AND THE CLIP HE LEFT, if he is lying beside one, which costs almost nothing to put
         # here: a body never moves again, so the clip stands exactly where he does and the place
         # and the size are both worked out already. Only its picture differs.
-        leave_his_clip_on_the_floor(guard)
+        drop_clip(guard)
       end
     end
 
-    def leave_his_clip_on_the_floor(guard)
+    def drop_clip(guard)
       return if @drop_shape.nil?
 
       if @pickups.still_dropped(guard)
         @shape = @drop_shape[guard.dropped]
-        @b.call :remember_a_standing_thing
+        @b.call :remember_standing_thing
       end
     end
 
@@ -533,7 +533,7 @@ module Wolf3D
     # A guard who is firing, or hurt, or falling over has ONE picture rather than eight — he is
     # doing something you see the same way from wherever you stand — so the state says whether
     # the answer above counts for anything at all.
-    def pick_a_pose(guard)
+    def pick_pose(guard)
       pick_which_of_eight(guard.dir)
       @shape = @mind.picture_of[guard.state] + (@pose * @mind.turns_of[guard.state])
     end
@@ -554,11 +554,11 @@ module Wolf3D
     # +@shows+ IS LEFT BEHIND ON PURPOSE, and cleared here rather than inside the second test, so
     # that after this has run it says whether the thing was really put on the screen — off the
     # side, or behind a wall, and it is nought. A guard reads it to know he has been seen.
-    def remember_a_standing_thing
+    def remember_standing_thing
       b = @b
       @shows = 0
-      if covers_any_strips && in_front_of_the_walls
-        add_it_to_the_queue
+      if covers_any_strips && in_front_of_walls
+        add_to_queue
       end
     end
 
@@ -575,7 +575,7 @@ module Wolf3D
     # strip of it would meet the same test again on the way down. That only holds because the
     # things themselves no longer write that record — a wall wrote every number in it, and no
     # wall moves between here and the drawing.
-    def in_front_of_the_walls
+    def in_front_of_walls
       @b.repeat(@s1 - @s0, stop_when: @shows == 1) do |step|
         @shows = 1 if @theight > @depth[@s0 + step]
       end
@@ -588,7 +588,7 @@ module Wolf3D
     # the queue gets, which is the other reason the two tests above are worth their price.
     #
     # A FULL QUEUE TURNS THE NEXT ONE AWAY, which is what the original does too.
-    def add_it_to_the_queue
+    def add_to_queue
       b = @b
       if @seen < MOST_AT_ONCE
         @at = @seen - 1
@@ -609,13 +609,13 @@ module Wolf3D
     # ...and then draw them, in that order. Where a thing lands and how tall it is were both
     # worked out while it was being looked at, so nothing is measured twice; where it starts up
     # the screen follows from its height, which is cheaper to work out again than to carry.
-    def draw_the_queue
+    def draw_queue
       @b.repeat(@seen) do |n|
         @theight = @seen_height[n]
         @cx = @seen_across[n]
         @shape = @seen_shape[n]
         @ttop = FP::HORIZON - (@theight / 2)
-        @b.call :draw_a_standing_thing
+        @b.call :draw_standing_thing
       end
     end
 
@@ -639,7 +639,7 @@ module Wolf3D
       @s1 > @s0
     end
 
-    def draw_the_strips
+    def draw_strips
       b = @b
       if covers_any_strips
         # How far along the picture one strip carries, and where the first strip that shows
@@ -651,7 +651,7 @@ module Wolf3D
           @tstrip = @s0 + step
           @tcol = @tex.to_i
           @tex += @tstep
-          draw_a_strip
+          draw_strip
         end
       end
     end
@@ -665,7 +665,7 @@ module Wolf3D
     # The wall's height is read and never written. What is drawn here is a picture with holes in
     # it, so it settles nothing about the strip for whatever comes next — and nothing needs it
     # to, because whatever comes next is nearer and paints over.
-    def draw_a_strip
+    def draw_strip
       if @tcol >= @pfirst && @tcol <= @plast && @theight > @depth[@tstrip]
         @b.draw_column_at :things, slice: @shape + @tcol, x: @tstrip * FP::COLUMN_W,
                                    top: @ttop, height: @theight, width: FP::COLUMN_W

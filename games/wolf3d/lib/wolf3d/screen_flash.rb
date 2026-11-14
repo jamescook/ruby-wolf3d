@@ -59,13 +59,13 @@ module Wolf3D
 
     # One pass, and nearly always one comparison.
     def update
-      @b.call :the_flash_runs if @running == 1
+      @b.call :run_flash if @running == 1
     end
 
     # THE FLASH IS PUT AWAY AT ONCE, by a death and by a floor starting. The tint would otherwise lie
     # over whatever comes next.
     def finish
-      @b.call :the_flash_stops if @running == 1
+      @b.call :stop_flash if @running == 1
     end
 
     private
@@ -82,9 +82,9 @@ module Wolf3D
       @wanted = 0
       @shown = 0
       @percent = b.table :flash_percent, [0] + REDS + GOLDS, width: :byte
-      b.func(:the_flash_shows, fast: false) { show }
-      b.func(:the_flash_runs, fast: false) { run }
-      b.func(:the_flash_stops, fast: false) { stop }
+      b.func(:show_flash, fast: false) { show }
+      b.func(:run_flash, fast: false) { run }
+      b.func(:stop_flash, fast: false) { stop }
     end
 
     def run
@@ -105,7 +105,7 @@ module Wolf3D
       @wanted = 0
       @wanted = REDS.length + @gold if @gold > 0
       @wanted = @red if @red > 0
-      @b.call :the_flash_shows if @wanted != @shown
+      @b.call :show_flash if @wanted != @shown
       @running = 0 if @wanted == 0
     end
 

@@ -46,8 +46,8 @@ module Wolf3D
     # Whether the open rooms need working out again (#refresh): the room they were last worked out
     # for, and the flag a door or a floor start sets.
     game_variables :worked_out_for, :changed, saved: false
-    # The room under a cell being asked about (#open_to_the_player?), and under the player's feet
-    # (#where_the_player_stands), which is nought in a doorway.
+    # The room under a cell being asked about (#open_to_player?), and under the player's feet
+    # (#where_player_stands), which is nought in a doorway.
     game_variables :room, :stood, saved: false
     # The fill (#fill, #join): whether the last walk over the doors opened any room, and the two
     # rooms a door joins. The original reaches the same answer by recursion over a table of which
@@ -76,7 +76,7 @@ module Wolf3D
     end
 
     # +lasting+ is what a saved game holds (see LastingState), and the room the player is in is in
-    # it — see #where_the_player_stands.
+    # it — see #where_player_stands.
     def initialize(build:, floors:, this_floor:, door_open:, player:,
                    lasting: LastingState.new(build:))
       @b = build
@@ -100,10 +100,10 @@ module Wolf3D
     #
     # WHICH ROOM THE PLAYER IS IN IS READ HERE rather than inside the walk, because it is one
     # table read and it is half of the question being asked. The other half is a flag the doors
-    # set when one of them moves (see #a_door_moved) and a floor start sets when it changes the
+    # set when one of them moves (see #mark_door_moved) and a floor start sets when it changes the
     # map underneath all of this.
     def refresh
-      where_the_player_stands
+      where_player_stands
       if @player_room != @worked_out_for || @changed == 1
         @worked_out_for = @player_room
         @changed = 0
@@ -122,7 +122,7 @@ module Wolf3D
     # a game loaded straight into one would otherwise go on with the room of whatever was played
     # before the load. The original saves it for the same reason: the player's areanumber is
     # written with the rest of the player (SaveTheGame, wl_main.cpp).
-    def where_the_player_stands
+    def where_player_stands
       @stood = @room_of[@this_floor.map_index(@player.x.to_i, @player.y.to_i)]
       @player_room = @stood if @stood > NOWHERE
     end
@@ -135,14 +135,14 @@ module Wolf3D
     # slide and this recomputes on each of them where two would do, which is twenty frames in a
     # doorway's lifetime against a test that would have to hold the old side of the post as well.
     # Being early is also the safe way to be wrong.
-    def a_door_moved = @changed = 1
+    def mark_door_moved = @changed = 1
 
     # ...and so does starting a floor, which changes the map every part of this reads through.
     def floor_started = @changed = 1
 
     # Is the room at this cell open to the player's? +x+ and +y+ are where something stands, as
     # the game keeps them.
-    def open_to_the_player?(x, y)
+    def open_to_player?(x, y)
       @room = @room_of[@this_floor.map_index(x.to_i, y.to_i)]
       open?(@room)
     end
@@ -183,7 +183,7 @@ module Wolf3D
 
       # THE ROOM THE PLAYER IS IN: the last one they were really standing in, which stays put
       # while they cross a doorway, because a doorway is in no room. A saved game holds it — see
-      # #where_the_player_stands.
+      # #where_player_stands.
       @player_room = NOWHERE
       @lasting.keep @player_room
       # WHICH ROOM THE OPEN ROOMS WERE LAST WORKED OUT FOR, so the next walk can tell whether it
@@ -200,7 +200,7 @@ module Wolf3D
       @spread = 0
       @near = 0
       @far = 0
-      declare_the_fill
+      declare_fill
     end
 
     # WORKING ROOM OF ITS OWN, and the prefix is not tidiness. Every class here names its scratch
@@ -255,9 +255,9 @@ module Wolf3D
     end
 
     # A ROUTINE, placed by what a frame really spends in it. It runs ONCE a frame, and what it
-    # competes with for the quick memory is :remember_a_standing_thing, which runs once for every
+    # competes with for the quick memory is :remember_standing_thing, which runs once for every
     # guard and every piece of scenery in front of the eye — hundreds of times a frame.
-    def declare_the_fill
+    def declare_fill
       @b.func(:which_rooms_are_open) { fill }
     end
 
@@ -268,7 +268,7 @@ module Wolf3D
       @open_room[NOWHERE] = 1
 
       # Which room the player is in was read by the caller, which is where the decision to run
-      # this at all was made — see #where_the_player_stands.
+      # this at all was made — see #where_player_stands.
       @open_room[@player_room] = 1
 
       # SPREAD THROUGH THE OPEN DOORS UNTIL NOTHING MORE OPENS. Two rooms joined by an open door

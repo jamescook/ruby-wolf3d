@@ -34,11 +34,11 @@ module Wolf3D
   # painting regardless measures about a twentieth of the frame, nearly always to put back a
   # picture identical to the one already there.
   class StatusBar
-    # #notice_a_change: whether a field painted with the whole bar moved, and what each live field
+    # #notice_change: whether a field painted with the whole bar moved, and what each live field
     # showed when it was last painted.
     game_variables :changed, :remembered, saved: false
     # Which picture along its strip: the face's band of health, where that band's looks begin, and
-    # the gun (#draw_the_face, #draw_the_weapon).
+    # the gun (#draw_face, #draw_weapon).
     game_variables :face, :looks, :gun, saved: false
     # What #draw_from_strip hands a strip routine: where to draw, and which picture along the strip.
     game_variables :col_x, :col_y, :col_slot, saved: false
@@ -227,7 +227,7 @@ module Wolf3D
     #
     # Testing costs a comparison per live field, which is nothing beside the painting.
     def draw
-      notice_a_change
+      notice_change
       @bar.draw
       @parts.each_value(&:draw)
     end
@@ -251,7 +251,7 @@ module Wolf3D
     # Did any field move since it was last painted? Each keeps a copy of what it last showed, and
     # the copy is taken here rather than in the painting — so one change is noticed one time,
     # however many paints it then takes to reach the whole screen.
-    def notice_a_change
+    def notice_change
       @changed = 0
       @remembered.each do |name, last|
         value = @shows.fetch(name)
@@ -305,17 +305,17 @@ module Wolf3D
         next unless @remembered.key?(name)
 
         @parts[name] = @b.keep_showing(:"status_bar_#{name}") do
-          fields.each { |field| draw_a_field(FIELDS.find { |f| f.name == field }) }
+          fields.each { |field| draw_field(FIELDS.find { |f| f.name == field }) }
         end
       end
     end
 
-    def draw_a_field(field)
+    def draw_field(field)
       case field.name
-      when :face then draw_the_face(field)
-      when :keys then draw_the_keys(field)
-      when :weapon then draw_the_weapon(field)
-      else draw_a_figure(field)
+      when :face then draw_face(field)
+      when :keys then draw_keys(field)
+      when :weapon then draw_weapon(field)
+      else draw_figure(field)
       end
     end
 
@@ -329,17 +329,17 @@ module Wolf3D
 
     def paint
       @b.dma_fill_rect 0, @top, FirstPerson::ACROSS, HEIGHT, colour(ground_index)
-      draw_the_plate
+      draw_plate
       FIELDS.each do |field|
-        draw_a_label(field)
-        draw_a_field(field)
+        draw_label(field)
+        draw_field(field)
       end
     end
 
     # THE LABEL OVER A FIELD, cut out of the plate where we have it and set in the framework's
     # own font where we do not. The face carries none, and neither does the weapon or the key
     # slot: the original's key slot is six pixels wide, which is a key and no room for a word.
-    def draw_a_label(field)
+    def draw_label(field)
       return if field.label.nil?
 
       unless @art
@@ -366,7 +366,7 @@ module Wolf3D
     # A rule is two columns of different colours, which is what makes it a groove in the metal
     # rather than a stripe on it, and it is drawn a column at a time because one column is an odd
     # width and the block fills on this screen want an even one.
-    def draw_the_plate
+    def draw_plate
       return unless @art
 
       top = @art.top_edge
@@ -395,8 +395,8 @@ module Wolf3D
     # Centred in its own field, which is what keeps the bar looking arranged as the numbers grow
     # and shrink. A figure reserves room for every digit it could reach, so the width is the
     # field's rather than today's value's.
-    def draw_a_figure(field)
-      return draw_a_figure_in_numerals(field) if @art
+    def draw_figure(field)
+      return draw_figure_in_numerals(field) if @art
 
       @b.draw_number @shows.fetch(field.name), centred(field, field.digits * font.cell_w),
                      @top + FIGURE_ROW, colour(FIGURE), digits: field.digits, font: FONT
@@ -406,7 +406,7 @@ module Wolf3D
     # original keeps ten of them, all one size, and an eleventh that is blank (NUMERALS). A place
     # the number has not reached shows the blank one, which paints over the digit that was there,
     # as the original's LatchNumber draws N_BLANKPIC (wolf4sdl: wl_agent.cpp, LatchNumber).
-    def draw_a_figure_in_numerals(field)
+    def draw_figure_in_numerals(field)
       @b.draw_number @shows.fetch(field.name), centred(field, field.digits * @art.digit_width),
                      @top + FIGURE_ROW, digits: field.digits, font: NUMERALS_FONT
     end
@@ -496,7 +496,7 @@ module Wolf3D
     # Only the eight bands, and not yet the three looks each band has: the looks change on
     # their own every second or so, and the bar is painted only when something changes, so
     # winking would repaint the whole bar to move two eyes.
-    def draw_the_face(field)
+    def draw_face(field)
       return unless @art
 
       @face = ((@shows.fetch(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
@@ -523,7 +523,7 @@ module Wolf3D
     # IT IS ON THE BAR AS WELL AS IN YOUR HANDS ON PURPOSE. The gun drawn over the view says the
     # same thing, but it says it in the middle of the corridor you are looking down; the original
     # puts a second copy on the bar because that is where a player looks to check.
-    def draw_the_weapon(field)
+    def draw_weapon(field)
       return unless @art
 
       groups = @art.weapon_width / WEAPON_GROUP
@@ -537,8 +537,8 @@ module Wolf3D
     # The keys, one above the other in a slot of their own, which is how the original shows
     # them: an empty socket, or the key in the metal it is named for. Drawn out of the one wide
     # picture that holds the empty one and both metals, so which to show is worked out.
-    def draw_the_keys(field)
-      return draw_the_key_blocks(field) unless @art
+    def draw_keys(field)
+      return draw_key_blocks(field) unless @art
 
       keys = @shows.fetch(:keys)
       top = @top + ((HEIGHT - (METALS.length * @art.key_height)) / 2)
@@ -552,7 +552,7 @@ module Wolf3D
 
     # What the bar showed before there was any art: two blocks side by side, drawn dark, and
     # the one you are carrying painted over in its own metal.
-    def draw_the_key_blocks(field)
+    def draw_key_blocks(field)
       keys = @shows.fetch(:keys)
       wide = (METALS.length * KEY_W) + ((METALS.length - 1) * KEY_GAP)
       left = centred(field, wide)

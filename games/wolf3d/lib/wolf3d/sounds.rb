@@ -128,7 +128,7 @@ module Wolf3D
 
     # THE GUN GOES OFF, and the shot before it is cut off, whichever gun fired that one. +number+
     # counts the guns from the pistol and the game works it out, so the gun in your hands picks
-    # its own recording without a branch per gun. See #declare_the_guns for how.
+    # its own recording without a branch per gun. See #declare_guns for how.
     def gun(number)
       return if @guns.nil?
 
@@ -153,7 +153,7 @@ module Wolf3D
     # ...and the same for a death, where the one number that is not a voice rolls a scream.
     def dies(number)
       if number == @voice_count + 1
-        a_guard_dies
+        death_scream
       else
         say(number)
       end
@@ -181,8 +181,8 @@ module Wolf3D
     # when this copy of the game does not hold the recording; a whole build learns which as it plays.
     def level_done_frames = @recordings.sound_frames(LEVEL_DONE)
 
-    # ...and one of his death screams, picked by a number the game rolls. See #declare_the_screams.
-    def a_guard_dies
+    # ...and one of his death screams, picked by a number the game rolls. See #declare_screams.
+    def death_scream
       return if @screams.nil?
 
       when_sound_is_on { @screams.play(@recordings.roll_held_place(@scream_chunks)) }
@@ -200,8 +200,8 @@ module Wolf3D
 
     # Every chunk this game plays as a sample. Named for the moment rather than the number, so a
     # sound the player's copy does not hold simply never reaches the list. The guns and the screams
-    # are not here, nor anything an enemy says: see #declare_the_guns, #declare_the_screams and
-    # #declare_the_voices.
+    # are not here, nor anything an enemy says: see #declare_guns, #declare_screams and
+    # #declare_voices.
     WANTED = [DOOR_OPENS, DOOR_SHUTS, SECRET_WALL, LEVEL_DONE].freeze
 
     # At this tempo, and the twenty-four ticks to a beat a Score has unless it says otherwise, a
@@ -222,9 +222,9 @@ module Wolf3D
         @clips[chunk] = @recordings.declare_sound_sample(:"sound_#{chunk}", chunk)
       end
       @b.enable_sound if @adlib_effects.nil? && @recordings.select_held_sounds(GUNS + DEATH_SCREAMS + voices_wanted).any?
-      declare_the_guns
-      declare_the_screams
-      declare_the_voices
+      declare_guns
+      declare_screams
+      declare_voices
     end
 
     # THE CHIP HAS ONE VOICE FOR THESE, so a group is what they are: one at a time, and a sound of at
@@ -286,7 +286,7 @@ module Wolf3D
     # EVERYTHING THE KINDS ON THIS CARTRIDGE SAY, in one list, so a table can name any of them by
     # number and a kind costs a column rather than a test. Like the screams, these are heard over
     # each other, and a cartridge pays only for the recordings of who is on it.
-    def declare_the_voices
+    def declare_voices
       @held_voices = @recordings.select_held_sounds(voices_wanted)
       @voice_count = @held_voices.length
       return if @held_voices.empty?
@@ -321,7 +321,7 @@ module Wolf3D
     # A GUN THIS COPY DOES NOT HOLD IS LEFT OUT OF THE LIST, which moves the numbers of the guns
     # after it, so the table says where each gun landed. One that is missing points just past the
     # end, and a number naming no effect plays nothing.
-    def declare_the_guns
+    def declare_guns
       held = @recordings.select_held_sounds(GUNS)
       return if held.empty?
 
@@ -342,7 +342,7 @@ module Wolf3D
     #
     # A SCREAM NOW OUTRANKS A GUARD'S SHOUT OR SHOT when the mixer runs out of voices, because the
     # game's samples rank below every effect. It also starts a frame after it is asked for.
-    def declare_the_screams
+    def declare_screams
       @scream_chunks = @recordings.select_held_sounds(DEATH_SCREAMS)
       return if @scream_chunks.empty?
 

@@ -232,10 +232,10 @@ module Wolf3D
     # more than one episode on the cartridge to choose between.
     def screens
       list = { NOTICE => :the_notice, TITLE => :the_title, CREDITS => :the_credits,
-               MENU => :the_menu, DIFFICULTY => :the_difficulty, PLAYING => :playing,
+               MENU => :main_menu, DIFFICULTY => :difficulty_menu, PLAYING => :playing,
                LOADING => :load_game, SAVING => :save_game, OVERWRITING => :confirm_overwrite,
-               SCORES => :high_scores, NAMING => :pick_a_name }
-      list[EPISODES] = :the_episodes if offers_episodes?
+               SCORES => :high_scores, NAMING => :name_entry }
+      list[EPISODES] = :episode_menu if offers_episodes?
       list.merge!(WINNING => :you_win, ARTICLE => :end_article) if episodes_can_end?
       list
     end
@@ -262,7 +262,7 @@ module Wolf3D
       @song_wanted = 0
       @b.func(:choose_music, fast: false) do
         @song_wanted = table[@screen]
-        song_for_the_attract_loop if @screen == SCORES
+        attract_loop_song if @screen == SCORES
         @song_wanted = @music.floor_song(@view.playthrough.floor) if @screen == PLAYING
         @song_wanted = @music.song_index(Music::BETWEEN_FLOORS_SONG) if @screen == PLAYING && between_floors?
         if @screen == PLAYING && player_falling?
@@ -275,7 +275,7 @@ module Wolf3D
 
     # THE TITLE'S SONG PLAYS ON through the attract loop's high scores (wl_main.cpp), and only a table
     # you came to yourself has a song of its own.
-    def song_for_the_attract_loop
+    def attract_loop_song
       @song_wanted = @music.song_index(Music::INTRO_SONG) if @scores_lead_to == TITLE
     end
 
@@ -450,20 +450,20 @@ module Wolf3D
       rows = NEW_GAME + [LOAD_GAME, SAVE_GAME, VIEW_SCORES] + SOUND + BACK
       at = layout_for(rows)
       y = rows_top(@art.height(:menu_heading) + HEADING_GAP, MENU_ROWS)
-      @b.scene(:the_menu) do
-        the_ground
-        the_stripes
+      @b.scene(:main_menu) do
+        draw_background
+        draw_stripes
         @b.blit :menu_menu_heading, even((ACROSS - @art.width(:menu_heading)) / 2), 0
-        the_window(at, y, MENU_ROWS)
-        picked = the_rows(:main, at, y) do |m|
+        draw_window_frame(at, y, MENU_ROWS)
+        picked = draw_rows(:main, at, y) do |m|
           m.item(NEW_GAME, showing: @in_game) { new_game_or_end_it }
           m.item(LOAD_GAME) { leaving_for LOADING }
           m.item(SAVE_GAME, enabled: @in_game) { leaving_for SAVING }
           m.item(SOUND, showing: @sound_setting) { cycle_sound_setting }
           m.item(VIEW_SCORES) { view_scores }
-          m.item(BACK, showing: @in_game) { leave_the_menu }
+          m.item(BACK, showing: @in_game) { leave_menu }
         end
-        the_gun(at, y, picked)
+        draw_gun_cursor(at, y, picked)
         arriving
       end
     end
@@ -480,7 +480,7 @@ module Wolf3D
     end
 
     # ...and so is the last row: back to the loop of still screens, or back to the game.
-    def leave_the_menu
+    def leave_menu
       if @in_game == 1
         leaving_for PLAYING
       else
@@ -499,11 +499,11 @@ module Wolf3D
       episode_x = at.rows_x + widest([SavedGames::EPISODE]) + NUMBER_GAP
       number_x = at.rows_x + widest(words) + NUMBER_GAP
       @b.scene(scene_name) do
-        the_ground
-        the_stripes
+        draw_background
+        draw_stripes
         @b.blit :"menu_#{heading}", even((ACROSS - @art.width(heading)) / 2), 0
         @saved.refresh_labels
-        picked = the_rows(scene_name, at, y) do |m|
+        picked = draw_rows(scene_name, at, y) do |m|
           (0...SavedGames::SLOTS).each do |n|
             m.item(words, showing: @saved.label_variable(n)) { pick.call(n) }
           end
@@ -514,7 +514,7 @@ module Wolf3D
             draw_slot_number(@saved.number_variable(n), n, number_x, y, picked, digits: 2)
           end
         end
-        the_gun(at, y, picked)
+        draw_gun_cursor(at, y, picked)
         leaving_for MENU if @b.pressed(:b)
         arriving
       end
@@ -559,7 +559,7 @@ module Wolf3D
 
     def declare_overwrite_question
       @b.scene(:confirm_overwrite) do
-        the_ground
+        draw_background
         OVERWRITE_QUESTION.each_with_index do |line, n|
           @b.draw_text line, :center, QUESTION_TOP + (n * ROW_STEP), colour(TEXT), font: LETTERING
         end
@@ -584,7 +584,7 @@ module Wolf3D
         end
         arriving
       end
-      @b.scene(:pick_a_name) do
+      @b.scene(:name_entry) do
         draw_score_table
         mark_new_row
         @scores.edit_name
@@ -594,8 +594,8 @@ module Wolf3D
     end
 
     def draw_score_table
-      the_ground
-      the_stripes
+      draw_background
+      draw_stripes
       @b.blit :menu_high_scores, even((ACROSS - @art.width(:high_scores)) / 2), 0
       @b.blit :menu_name_label, HighScores::NAME_X, HighScores::NAME_LABEL_Y
       @b.blit :menu_level_label, HighScores::FLOOR_X, HighScores::NAME_LABEL_Y
@@ -615,11 +615,11 @@ module Wolf3D
     end
 
     # AN EPISODE WON GOES STRAIGHT TO THE SCREEN THAT SAYS SO (the original's ex_victorious).
-    def show_the_win
+    def show_win
       return if @view.won.nil?
 
       if @view.won == 1 && @going_to == NOWHERE
-        @episode_end.add_up_the_episode
+        @episode_end.add_up_episode
         leaving_for WINNING, fade: :_win_fade_out
       end
     end
@@ -632,20 +632,20 @@ module Wolf3D
                                     records: @view.records, floor: @view.playthrough.floor, floors: @view.floors,
                                     source: @source)
       # A cartridge built to boot here has won nothing, so the sums are done for it.
-      @episode_end.add_up_the_episode if @starting_on == WINNING
+      @episode_end.add_up_episode if @starting_on == WINNING
       @b.scene(:you_win) do
         @episode_end.draw_summary
-        leave_the_summary if @b.pressed(:any)
+        leave_summary if @b.pressed(:any)
         arriving
       end
       @b.scene(:end_article) do
         @episode_end.draw_page
-        turn_the_page if @b.pressed(:any)
+        turn_page if @b.pressed(:any)
         arriving
       end
     end
 
-    def leave_the_summary
+    def leave_summary
       if @going_to == NOWHERE
         @episode_end.open_article
         if @episode_end.article_open
@@ -656,7 +656,7 @@ module Wolf3D
       end
     end
 
-    def turn_the_page
+    def turn_page
       if @going_to == NOWHERE
         @episode_end.turn_page
         finish_game unless @episode_end.article_open
@@ -697,11 +697,11 @@ module Wolf3D
 
     def declare_episodes
       at = layout_for(EPISODE_NAMES)
-      y = rows_top(under_a_written_heading, EPISODE_NAMES.length)
-      @b.scene(:the_episodes) do
-        the_ground
+      y = rows_top(below_heading, EPISODE_NAMES.length)
+      @b.scene(:episode_menu) do
+        draw_background
         @b.draw_text WHICH_EPISODE, :center, HEADING_Y, colour(TEXT), font: HEADING
-        picked = the_rows(:episodes, at, y) do |m|
+        picked = draw_rows(:episodes, at, y) do |m|
           EPISODE_NAMES.each_with_index do |name, n|
             slot = @episodes[n + 1]
             # An episode this cartridge does not hold is there to be seen and not to be
@@ -713,7 +713,7 @@ module Wolf3D
             m.item(name, enabled: @view.holds_floor?(slot)) { @start_floor = slot; leaving_for DIFFICULTY }
           end
         end
-        the_gun(at, y, picked)
+        draw_gun_cursor(at, y, picked)
         arriving
       end
     end
@@ -722,17 +722,17 @@ module Wolf3D
 
     def declare_difficulty
       at = layout_for(DIFFICULTIES.map { |(_, words, _)| words })
-      y = rows_top(under_a_written_heading, DIFFICULTIES.length)
-      @b.scene(:the_difficulty) do
-        the_ground
+      y = rows_top(below_heading, DIFFICULTIES.length)
+      @b.scene(:difficulty_menu) do
+        draw_background
         @b.draw_text HOW_TOUGH, :center, HEADING_Y, colour(TEXT), font: HEADING
-        picked = the_rows(:difficulty, at, y) do |m|
+        picked = draw_rows(:difficulty, at, y) do |m|
           DIFFICULTIES.each do |(setting, words, _)|
-            m.item(words) { @difficulty = Guards.number_of(setting); start_the_game }
+            m.item(words) { @difficulty = Guards.number_of(setting); start_game }
           end
         end
-        the_portrait(y, picked)
-        the_gun(at, y, picked)
+        draw_portrait(y, picked)
+        draw_gun_cursor(at, y, picked)
         arriving
       end
     end
@@ -744,7 +744,7 @@ module Wolf3D
     # how the bar's twenty-four faces are done. The trick pays when the set is big, or when the
     # picture is being walked a column at a time anyway; here it would turn one copied block
     # into twenty-four column walks to save three tests on a screen with nothing else to do.
-    def the_portrait(rows_y, picked)
+    def draw_portrait(rows_y, picked)
       wide, tall = @art.size(DIFFICULTIES.first.last)
       x = even(ACROSS - wide - PORTRAIT_MARGIN)
       y = rows_y + (((DIFFICULTIES.length * ROW_STEP) - tall) / 2)
@@ -780,7 +780,7 @@ module Wolf3D
     #
     # NOR WHILE THE DEATH CAM RUNS, which is a game already over.
     def pausing
-      show_the_win
+      show_win
       finish_game_on_start
       pause_unless([@view.over, @view.dying, @view.between_floors, @view.watching, @view.marching].compact)
     end
@@ -789,7 +789,7 @@ module Wolf3D
     def pause_unless(flags)
       if flags.empty?
         if @b.pressed(:start)
-          @view.put_the_flash_away
+          @view.finish_flash
           @in_game = 1
           go_to MENU
         end
@@ -800,7 +800,7 @@ module Wolf3D
 
     # A GAME BEGINS: on the floor the episode list picked, with a fresh player, and then the
     # screen fades away to leave you in it.
-    def start_the_game
+    def start_game
       @view.playthrough.start(:new_game, floor: @start_floor)
       @in_game = 1
       leaving_for PLAYING
@@ -808,11 +808,11 @@ module Wolf3D
 
     # --- THE CHROME EVERY MENU SHARES --------------------------------------------------------
 
-    def the_ground = @b.clear_screen(colour(BACKGROUND))
+    def draw_background = @b.clear_screen(colour(BACKGROUND))
 
     # A BLACK BAND WITH A COLOURED RULE ALONG THE BOTTOM OF IT, which is what the heading plate
     # sits on. The band is wider than the plate, so it runs out either side of it.
-    def the_stripes
+    def draw_stripes
       @b.dma_fill_rect 0, STRIPE_Y, ACROSS, STRIPE_H, colour(0)
       @b.dma_fill_rect 0, STRIPE_Y + STRIPE_RULE, ACROSS, 1, colour(STRIPE)
     end
@@ -827,7 +827,7 @@ module Wolf3D
     # THE GUN IS INSIDE IT, so the window is measured from the gun's own column rather than
     # from the lettering's — a selector hanging outside the frame it points into reads as a
     # mistake.
-    def the_window(at, y, rows)
+    def draw_window_frame(at, y, rows)
       left = at.gun_x - WINDOW_PAD_X
       top = y - WINDOW_PAD_Y
       w = (at.rows_x - left) + at.wide + WINDOW_PAD_X
@@ -843,7 +843,7 @@ module Wolf3D
     #
     # NO CURSOR OF THE FRAMEWORK'S OWN — the gun is drawn separately, because it is a picture
     # rather than a character and because it blinks.
-    def the_rows(name, at, y, &rows)
+    def draw_rows(name, at, y, &rows)
       @b.menu(name, at: [at.rows_x, y], spacing: ROW_STEP, font: LETTERING, cursor: "",
                     color: colour(TEXT), picked: colour(HIGHLIGHT), disabled: colour(DISABLED),
                     press: :a, repeat_every: HELD_REPEAT, &rows).picked
@@ -851,7 +851,7 @@ module Wolf3D
 
     # THE GUN, pointing at the row you are on and blinking: itself for a second, then itself
     # with its muzzle flashing for about a ninth of one.
-    def the_gun(at, y, picked)
+    def draw_gun_cursor(at, y, picked)
       tall = @art.height(:menu_gun)
       row = (picked * ROW_STEP) + y + ((ROW_STEP - tall) / 2)
       @blink += 1
@@ -923,7 +923,7 @@ module Wolf3D
     # well as a list of four.
     def rows_top(under, count) = under + ((DOWN - under - (count * ROW_STEP)) / 2)
 
-    def under_a_written_heading = HEADING_Y + @b.text_height(font: HEADING) + HEADING_GAP
+    def below_heading = HEADING_Y + @b.text_height(font: HEADING) + HEADING_GAP
 
     def colour(ink) = @palette[ink]
 

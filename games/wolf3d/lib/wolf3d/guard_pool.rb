@@ -140,7 +140,7 @@ module Wolf3D
 
       # +dropped+ is whether he is lying beside the clip of ammunition he left when he fell. It is
       # a field of his rather than a place of its own because where the clip lies is where he
-      # lies — see Pickups#a_guard_fell.
+      # lies — see Pickups#drop_guard_item.
       # +awake+ is whether he has ever been on the screen. Once he has, he thinks for ever after
       # wherever he stands; until then he thinks only while his room is open to the player. That
       # is the original's own rule (it calls him "active") and it is what keeps a floor of
@@ -225,9 +225,9 @@ module Wolf3D
       @home_counted = tables.declare_guard_rule(:guard_home_counted, guards_of: everyone, width: :byte) do |g|
         Enemy[g.kind].counted? ? 1 : 0
       end
-      # ...and whether he counts as one already killed. See Enemy#killed_from_the_start?.
+      # ...and whether he counts as one already killed. See Enemy#killed_from_start?.
       @home_killed = tables.declare_guard_rule(:guard_home_killed, guards_of: everyone, width: :byte) do |g|
-        Enemy[g.kind].killed_from_the_start? ? 1 : 0
+        Enemy[g.kind].killed_from_start? ? 1 : 0
       end
       @home_ticks = tables.declare_guard_rule(:guard_home_ticks, guards_of: everyone, width: @behaviour.ticks_width) do |g|
         @behaviour.state_at(@behaviour.starting_state(g)).ticks

@@ -137,7 +137,7 @@ module Wolf3D
 
     def initialize(level)
       @level = level
-      @guards = with_the_man_inside(level.each_cell.filter_map { |x, y| guard_at(x, y) })
+      @guards = with_hitler_inside(level.each_cell.filter_map { |x, y| guard_at(x, y) })
     end
 
     # ...and the ones a game set THIS way really has.
@@ -209,7 +209,7 @@ module Wolf3D
     # pool slot cannot turn into something that leaves a wreck behind it, so he stands on the floor
     # from the start in the same cell, waiting and not drawn. He is a slot of the pool like any other,
     # which is what keeps the wreck lying where the machine fell.
-    def with_the_man_inside(guards)
+    def with_hitler_inside(guards)
       guards.flat_map { |guard| guard.kind == :mecha ? [guard, guard.with(kind: :hitler)] : [guard] }
     end
 

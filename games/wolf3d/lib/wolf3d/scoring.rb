@@ -31,13 +31,13 @@ module Wolf3D
       @next = EVERY
       lasting.keep @next
       @paying = 0
-      @b.func(:the_score_goes_up) { pay_them }
+      @b.func(:pay_points) { pay_them }
     end
 
     # +points+ TO THE SCORE. A routine, because three places pay and it is the same few lines.
     def pay(points)
       @paying = points
-      @b.call :the_score_goes_up
+      @b.call :pay_points
     end
 
     # A NEW GAME STARTS THE COUNT AGAIN.

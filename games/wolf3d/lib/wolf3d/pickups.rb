@@ -20,7 +20,7 @@ module Wolf3D
   #
   # WHAT IS STILL ON THE FLOOR LIVES HERE, not with the drawing, and that is deliberate: whether a
   # thing has been taken is a fact about the game, and the drawing asks about it (see
-  # Billboards#look_at_a_piece) rather than owning it. A floor drawn by nobody still has things to
+  # Billboards#look_at_piece) rather than owning it. A floor drawn by nobody still has things to
   # pick up, which is what the tests of the doors and their keys rely on.
   class Pickups
     # What lies under your feet (#what_am_i_standing_on): the cell, the piece's number on this floor,
@@ -75,7 +75,7 @@ module Wolf3D
 
     # +player+ is who a pickup changes. +lives+ is what hands out another go, or nil on a game that
     # does not count them.
-    # +pool+ is the guards, which is where a dropped clip is kept — see #a_guard_fell. +scenery+
+    # +pool+ is the guards, which is where a dropped clip is kept — see #drop_guard_item. +scenery+
     # may be left out, and then the floor is read for itself: a game with no drawing still has
     # things lying on it.
     # +floors+ is every floor the cartridge holds; a game with one may hand over its `level:` and
@@ -156,7 +156,7 @@ module Wolf3D
     # because that is what the piece that works out who was hit is holding.
     # +leaving+ is WHAT he left, as Enemy::LEAVES numbers it — half a clip from most of them, a
     # machine gun from an SS, and nothing at all from a dog, which carried none.
-    def a_guard_fell(slot, leaving:)
+    def drop_guard_item(slot, leaving:)
       guard = { left: @pool.field_ref(:dropped, slot) } # a Hash, since a name holds a value
       guard[:left] = leaving
       # A GUN YOU ALREADY HAVE IS A CLIP INSTEAD, which is the original's own line and the reason
@@ -202,7 +202,7 @@ module Wolf3D
         @piece -= 1
         take_it if still_there(@piece)
       end
-      @b.call :look_where_the_guards_fell if @pool
+      @b.call :search_fallen if @pool
     end
 
     def declare
@@ -240,10 +240,10 @@ module Wolf3D
       @taken = @lasting.list :thing_gone, capacity: room, width: :byte
       room.times { @taken << 0 }
 
-      declare_the_scratch
+      declare_scratch
 
       b.func(:pick_things_up) { what_am_i_standing_on }
-      declare_the_walk_over_the_fallen
+      declare_fallen_walk
     end
 
     # WHICH EFFECT A PIECE MAKES AS IT IS TAKEN (GetBonus, wl_agent.cpp). The first aid box has its own
@@ -267,14 +267,14 @@ module Wolf3D
     # The walk is nearly all of this file's time and little of its code, where taking the clip
     # is the other way round: it runs on the pass you step on one. Together they were too big
     # for the quick memory, so the walk ran from the cartridge with everything else.
-    def declare_the_walk_over_the_fallen
+    def declare_fallen_walk
       return unless @pool
 
       @pool.func(:take_what_he_left) { |guard| take_what_he_left(guard) }
-      @b.func(:look_where_the_guards_fell) { take_what_a_guard_left }
+      @b.func(:search_fallen) { take_guard_item }
     end
 
-    def declare_the_scratch
+    def declare_scratch
       # +slot+ is the piece's place in the tables of every floor's pieces, which is its own number
       # plus where this floor's begin. Kept apart from +piece+, which stays this floor's own
       # number because that is what says whether it has been taken.
@@ -312,7 +312,7 @@ module Wolf3D
       end
       give_health(@amount) if @kind == SCRAPS && @player.health <= NEARLY_DEAD
       give_another_go if @kind == EXTRA_LIFE
-      give_a_weapon if @kind == WEAPON
+      give_weapon if @kind == WEAPON
 
       if @took == 1
         @taken[@piece] = 1
@@ -325,7 +325,7 @@ module Wolf3D
     # A GUN ON THE FLOOR: six rounds and then the gun itself, in that order and always taken —
     # unlike a clip, which a player with ninety-nine rounds leaves where it is. You take the gun
     # whether or not you can carry another round for it, so the piece always goes.
-    def give_a_weapon
+    def give_weapon
       give_ammunition(WEAPON_ROUNDS)
       return if @weapons.nil?
 
@@ -370,7 +370,7 @@ module Wolf3D
     # WHAT IS WALKED IS THE GUARDS, and the outer test is what nearly every one of them pays — a
     # comparison, on a walk the frame is making anyway for other reasons. Only a guard who is
     # lying beside a clip goes on to work out which cell he is in.
-    def take_what_a_guard_left
+    def take_guard_item
       # The cell a guard fell in, counted the same way as the one under the player's feet — which
       # on a cartridge holding more than one floor means this floor's slice of the map, not the
       # first floor's. Compare them as different numbers and a clip is never found.

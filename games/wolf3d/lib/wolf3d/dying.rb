@@ -69,7 +69,7 @@ module Wolf3D
 
     # What the rest of the game asks before it moves or draws.
     def alive = @state == ALIVE
-    def showing_the_world = @state <= TURNING
+    def world_shown = @state <= TURNING
 
     # ...and what the thing that counts your lives asks: the last dot is down and the view is
     # wholly red, so it is time either to start the floor again or to say the game is over. This
@@ -180,7 +180,7 @@ module Wolf3D
       @held = 0
 
       @dots = Fizzle.new(build: b, colour: Palette.game[INK])
-      declare_the_scattering
+      declare_scattering
     end
 
     # A ROUTINE RATHER THAN WRITTEN STRAIGHT IN THE LOOP, for the same reason the status bar is
@@ -197,7 +197,7 @@ module Wolf3D
     #
     # So rare is not the same as cheap-to-slow-down. What decides this is the worst frame it
     # ever takes part in, and there it is the only thing running.
-    def declare_the_scattering
+    def declare_scattering
       @b.func(:dying_fizzle) do
         @dots.scatter_dots
         @state = GONE if @dots.finished

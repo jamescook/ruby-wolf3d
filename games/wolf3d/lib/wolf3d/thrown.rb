@@ -20,7 +20,7 @@ module Wolf3D
   # root, by the long side plus two fifths of the short one, which is out by a few parts in a hundred
   # at worst, and the speed of a rocket can stand that.
   class Thrown
-    # Throwing one (#throw_from, #throw_it, #pick_the_way): what is thrown and from where, the line
+    # Throwing one (#throw_from, #throw_it, #pick_way): what is thrown and from where, the line
     # to the player, its long and short sides, what scales that line to the thrown thing's speed,
     # and which of the eight ways it heads.
     game_variables :what, :fromx, :fromy, :dx, :dy, :long, :short, :scale, :way, saved: false
@@ -131,7 +131,7 @@ module Wolf3D
       @what = what
       @fromx = thrower.x
       @fromy = thrower.y
-      @b.call :throw_at_the_player
+      @b.call :throw_at_player
     end
 
     private
@@ -151,14 +151,14 @@ module Wolf3D
       @first = b.table :thrown_first, STARTS.map { |(name, _)| self.class.number_of(name) }, width: :byte
       @pace_of = b.table :thrown_pace, STARTS.map { |(_, raw)| self.class.speed_of(raw) }
       @octant = b.table :thrown_octant, OCTANTS, width: :byte
-      declare_the_scratch
-      b.func(:throw_at_the_player) { throw_it }
+      declare_scratch
+      b.func(:throw_at_player) { throw_it }
       @pool.func(:thrown_thing_flies) { |shot| fly(shot) }
       @pool.func(:thrown_thing_ages) { |shot| age(shot) }
       b.func(:thrown_things_move) { @pool.each { |shot| move(shot) } }
     end
 
-    def declare_the_scratch
+    def declare_scratch
       b = @b
       @what = 0
       @fromx = 0.0
@@ -186,13 +186,13 @@ module Wolf3D
         @short = @scale
       end
       @scale = @pace_of[@what] / (@long + (@short * 0.4))
-      pick_the_way
+      pick_way
       @row = @first[@what]
       @pool.spawn x: @fromx, y: @fromy, dx: @dx * @scale, dy: @dy * @scale, row: @row,
                   ticks: @ticks_of[@row], dir: @way
     end
 
-    def pick_the_way
+    def pick_way
       @long = @long * SQUARE_ON
       @way = 4
       @way = 3 if @dx < -@long
@@ -217,15 +217,15 @@ module Wolf3D
       shot.x += shot.dx
       shot.y += shot.dy
       if @mind.blocked_around(shot.x, shot.y, SIZE)
-        hit_a_wall(shot)
+        hit_wall(shot)
       elsif (@player.x - shot.x).abs < REACH && (@player.y - shot.y).abs < REACH
-        @mind.hit_the_player(shot, @hits[@row] + (@b.rand(0..ROLLS - 1) / ROLL_PART))
+        @mind.hit_player(shot, @hits[@row] + (@b.rand(0..ROLLS - 1) / ROLL_PART))
         finish(shot)
       end
     end
 
     # A ROCKET BURSTS. A syringe and a flame are simply gone.
-    def hit_a_wall(shot)
+    def hit_wall(shot)
       if @smokes[@row] == 1
         @row = self.class.number_of(:boom1)
         shot.row = @row

@@ -104,8 +104,8 @@ class TestDeathCam < Minitest::Test
   end
 
   def test_hans_has_no_death_cam
-    %i[hans gretel mecha fake].each { |name| refute Enemy[name].ends_the_episode?, name }
-    %i[schabbs gift fat hitler].each { |name| assert Enemy[name].ends_the_episode?, name }
+    %i[hans gretel mecha fake].each { |name| refute Enemy[name].ends_episode?, name }
+    %i[schabbs gift fat hitler].each { |name| assert Enemy[name].ends_episode?, name }
   end
 
   def test_start_does_nothing_while_it_runs

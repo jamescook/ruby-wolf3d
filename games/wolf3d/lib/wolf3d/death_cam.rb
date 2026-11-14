@@ -25,7 +25,7 @@ module Wolf3D
     game_variables :stage, :holding, :showing_words, :count, :blink, saved: false
     # The boss who fell: his slot in the pool and where he lies.
     game_variables :boss, :boss_x, :boss_y, saved: false
-    # #face_him_from_the_spot and #set_down_in_front_of_him (A_StartDeathCam's dx, dy, fangle and
+    # #face_killer_from_spot and #set_down_in_front_of_him (A_StartDeathCam's dx, dy, fangle and
     # dist): the line to him, then the heading along it; the best heading so far and the one being
     # tried; how far in front of him the view is set down, and whether that spot is clear of walls.
     game_variables :dx, :dy, :best, :this, :angle, :far, :done, saved: false
@@ -91,7 +91,7 @@ module Wolf3D
 
     # YOU KILLED HIM FROM HERE, which has to be caught as he goes down, for he takes a while to fall
     # and you can walk about while he does (KillActor, wl_state.cpp).
-    def remember_the_spot
+    def remember_spot
       @kill_x = @player.x
       @kill_y = @player.y
     end
@@ -109,7 +109,7 @@ module Wolf3D
     end
 
     # One pass while the world stands still.
-    def update = @b.call(:the_death_cam_waits)
+    def update = @b.call(:wait_death_cam)
 
     # The words, painted when they go up and then left alone.
     def draw = @picture.draw
@@ -161,8 +161,8 @@ module Wolf3D
       @picture = b.keep_showing(:death_cam_words) { paint }
       @dots = Fizzle.new(build: b, colour: Palette.game[GROUND])
       b.func(:death_cam_fizzle) { @dots.scatter_dots }
-      b.func(:the_death_cam_waits, fast: false) { wait }
-      b.func(:the_death_cam_lines_up, fast: false) { line_up }
+      b.func(:wait_death_cam, fast: false) { wait }
+      b.func(:line_up_death_cam, fast: false) { line_up }
     end
 
     def hold_for(stage, passes)
@@ -174,7 +174,7 @@ module Wolf3D
     def wait
       @count -= 1
       if @stage == WORDS
-        @b.call :the_death_cam_lines_up if @count <= 0 || @b.pressed(:any)
+        @b.call :line_up_death_cam if @count <= 0 || @b.pressed(:any)
       elsif @stage == FIZZLING
         show_words if @dots.finished
       elsif @count <= 0
@@ -203,7 +203,7 @@ module Wolf3D
 
     # BACK TO WHERE YOU STOOD, FACING HIM, and then as near as it will go. Then he falls again.
     def line_up
-      face_him_from_the_spot
+      face_killer_from_spot
       set_down_in_front_of_him
       @showing_words = 0
       @holding = 0
@@ -213,7 +213,7 @@ module Wolf3D
 
     # THE ANGLE IS FOUND BY TRYING THEM ALL, once in a game: the one whose heading has the most of
     # the line to him along it. There is no arctangent here, and this is not worth carrying one for.
-    def face_him_from_the_spot
+    def face_killer_from_spot
       @dx = @boss_x - @kill_x
       @dy = @boss_y - @kill_y
       @best = -1000.0

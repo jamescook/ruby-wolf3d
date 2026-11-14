@@ -9,7 +9,7 @@ module Wolf3D
   # rooms you can walk through.
   class FirstPerson
     # The lift: the lever cell pulled, whether it was the secret lift, the frames until the floor
-    # ends (#declare, #pull_the_lever).
+    # ends (#declare, #pull_lever).
     game_variables pulled: :lift_pulled, lift_secret: :lift_secret, lift_wait: :lift_wait
     # How tough the player chose to be, which the guards and the shots read (#declare).
     game_variables difficulty: :difficulty
@@ -17,9 +17,9 @@ module Wolf3D
     game_variables kill_total: :kill_total, secret_total: :secret_total, treasure_total: :treasure_total
 
     # WORKING ROOM, every name below: set, read and finished with inside one step of one frame. Each
-    # line is one job's; #declare_the_scratch gives each its first number, in the same groups.
+    # line is one job's; #declare_scratch gives each its first number, in the same groups.
     #
-    # Where the eye stands, the same for every ray of a view (#where_the_eye_stands): its cell, and
+    # Where the eye stands, the same for every ray of a view (#place_eye): its cell, and
     # how far through that cell it is and how far is left. wolf4sdl: wl_draw.cpp, CalcViewVariables'
     # focaltx/focalty and WallRefresh's xpartialdown/xpartialup and ypartialdown/ypartialup.
     game_variables :eye_cell, :eyex, :eyey, :fracx, :fracy, :backx, :backy, saved: false
@@ -31,20 +31,20 @@ module Wolf3D
     # The strip the ray draws (#draw_strip, #strip): which picture, whether it is a door's, where
     # along the face the ray landed, and the column's height and top row.
     game_variables :wall, :isdoor, :wallx, :colh, :top, saved: false
-    # A doorway along the ray (#meet_a_door): which door, the distance to its panel, whether the
+    # A doorway along the ray (#meet_door): which door, the distance to its panel, whether the
     # ray reached the panel inside the doorway, and how far the panel has slid.
     game_variables :door, :mid, :edge, :slid, saved: false
-    # A push wall along the ray or under a foot (#meet_a_pushwall, #what_a_foot_finds): which one,
+    # A push wall along the ray or under a foot (#meet_pushwall, #sort_out_foot): which one,
     # and the cell it stands in now.
     game_variables :push, :pcell, saved: false
-    # The player's move (#walk, #take_the_step, #free?): the step, where it would land, the cell
+    # The player's move (#walk, #take_step, #free?): the step, where it would land, the cell
     # there and what the map holds in it, whether it can be stood on, and the cell the player is in.
     game_variables :stepx, :stepy, :nx, :ny, :spot, :foot, :can, :here, saved: false
-    # The use button (#open_a_door, #use_what_moves, #pull_the_lever, #shove_a_wall): the cell in
+    # The use button (#open_door, #use_what_moves, #pull_lever, #shove_wall): the cell in
     # front, the key a door wants, how much of the facing is east-west against north-south, and
-    # the door or push wall in hand. +slot+ also serves #what_a_foot_finds.
+    # the door or push wall in hand. +slot+ also serves #sort_out_foot.
     game_variables :ahead, :want, :across, :along, :slot, saved: false
-    # Each frame's moving walls and doors (#move_the_walls, #declare_door_movement): the count one
+    # Each frame's moving walls and doors (#move_walls, #declare_door_movement): the count one
     # is on, the cells a push wall has gone, and how far open a door is.
     game_variables :wait, :gone, :swing, saved: false
 
@@ -353,7 +353,7 @@ module Wolf3D
         @lift_wait = 0
       end
       shut_every_door
-      put_the_secret_walls_back
+      put_secret_walls_back
       @pickups&.put_them_all_back
       @guard_pool&.refill(slot: @slot, kill_total: @kill_total, kills: @player.kills)
       @mind&.thrown&.clear
@@ -429,22 +429,22 @@ module Wolf3D
     end
 
     def play_on
-      return take_a_turn unless @tally
+      return take_turn unless @tally
 
       if @tally.showing == 1
         @tally.update
       elsif @lift_wait > 0
-        @b.call :the_lift_runs
+        @b.call :run_lift
       else
-        take_a_turn
+        take_turn
       end
     end
 
-    def take_a_turn
-      @b.call :the_world_takes_a_step if @pacing == :by_the_pass
+    def take_turn
+      @b.call :step_world if @pacing == :by_the_pass
       if in_control
-        @b.call :a_door_opens
-        @b.call :the_player_fires
+        @b.call :open_door
+        @b.call :fire_weapon
       end
     end
 
@@ -472,7 +472,7 @@ module Wolf3D
     # toward what killed you, then the view goes red) and it tells it over a still world, which
     # is what the original does and is also what makes it affordable: the eighty rays a normal
     # frame spends nearly all of itself on are simply not cast.
-    def move_the_world
+    def move_world
       walk if in_control
       @records.tick if in_control
       @dying&.turn
@@ -501,19 +501,19 @@ module Wolf3D
     # ordinary step AGAIN instead — each one with its own collision test — so there is no big
     # step to guard. (The framework caps the catch-up anyway, so a very late pass is never asked
     # to replay half a second.)
-    def declare_the_clock
+    def declare_clock
       return unless @pacing == :by_the_frame
 
-      @b.once_a_frame(:the_world_moves) do
-        move_the_world_unless_something_holds_it
+      @b.once_a_frame(:step_world_by_frame) do
+        move_world_unless_held
       end
     end
 
-    def move_the_world_unless_something_holds_it
-      return move_the_world unless @tally || @cam
+    def move_world_unless_held
+      return move_world unless @tally || @cam
 
       if @tally.nil? || (@tally.showing == 0 && @lift_wait == 0)
-        move_the_world if @cam.nil? || @cam.holding == 0
+        move_world if @cam.nil? || @cam.holding == 0
       end
     end
 
@@ -526,7 +526,7 @@ module Wolf3D
     #
     # The original clears its flag at the top of the loop and then thinks for the PLAYER FIRST
     # and the guards after, so a shot is heard in the tic it is fired. This game takes its turn
-    # the other way round — the guards think inside move_the_world, and the trigger is read here,
+    # the other way round — the guards think inside move_world, and the trigger is read here,
     # after them, because a button read on its edge has to stay on the pass (see PACING). So the
     # count comes down after the guards have had their look at it and before the trigger can top
     # it up again, and a shot is heard on the pass AFTER it is fired. That is a thirtieth of a
@@ -557,7 +557,7 @@ module Wolf3D
       return draw_this_floor unless @cam
 
       if @cam.showing_words == 1
-        @b.call :the_words_before_the_replay
+        @b.call :show_replay_words
       elsif @cam.fizzling
         @cam.scatter_dots
       else
@@ -566,19 +566,19 @@ module Wolf3D
     end
 
     def draw_this_floor
-      return draw_the_game unless @tally
+      return draw_game unless @tally
 
       if @tally.showing == 1
-        @b.call :the_end_of_a_floor
+        @b.call :end_floor
       else
-        draw_the_game
+        draw_game
       end
     end
 
-    def draw_the_game
+    def draw_game
       return draw_it_all unless @dying
 
-      draw_it_all if @dying.showing_the_world
+      draw_it_all if @dying.world_shown
       @dying.draw
       # ...and, once that has finished, whether there is another go in you — and if there is not,
       # the words over the red it left.
@@ -589,12 +589,12 @@ module Wolf3D
     # than beside the death's because a victory is drawn over the LAST PICTURE OF THE GAME
     # rather than over a red screen, so it has to come after everything that paints one.
     def draw_it_all
-      draw_the_world
+      draw_world
       @victory&.update
     end
 
-    def draw_the_world
-      @b.call :draw_the_view
+    def draw_world
+      @b.call :draw_view
       @bar.draw
     end
 
@@ -607,7 +607,7 @@ module Wolf3D
     def watching = @cam&.stage
 
     # A MENU OPENS OVER A CLEAN PICTURE. Its colours are the same table a flash has tinted.
-    def put_the_flash_away = @flash.finish
+    def finish_flash = @flash.finish
 
     # HOW FAR THROUGH A DEATH YOU ARE, nought while you are alive, or nil where nothing can kill
     # you. The menus read this too. See {Dying#state}.
@@ -636,7 +636,7 @@ module Wolf3D
       # the real sine — and if this were the true reciprocal the two would not quite cancel,
       # which shows up as a flat wall whose top edge wanders by a pixel.
       @reach = b.table :reach, (0...TURN).map { |a|
-        toward = as_a_table_holds_it(Math.sin(a * 2 * Math::PI / TURN)).abs
+        toward = round_as_table(Math.sin(a * 2 * Math::PI / TURN)).abs
         toward > (1.0 / FAR) ? 1.0 / toward : FAR
       }
 
@@ -693,7 +693,7 @@ module Wolf3D
       # ...and HOW LONG until the floor ends.
       @lift_wait = 0
       @lasting.keep @lift_wait
-      declare_the_way_out
+      declare_exit
 
       @pictures = @source.view_pictures(b)
       @pictures.declare_walls(@atlas)
@@ -739,7 +739,7 @@ module Wolf3D
       # DYING AND THE GOES YOU GET COME FIRST, because what stands in the level reaches both: the
       # guard who lands the last shot sets the death off, and a thing you pick up can hand you
       # another go.
-      declare_the_dying
+      declare_dying
       @lives = Lives.new(build: b, playthrough: @playthrough, dying: @dying, lasting: @lasting, sounds: @sounds)
       @scoring = Scoring.new(build: b, player: @player, lives: @lives, lasting: @lasting)
       @records = FloorRecords.new(build: b, lasting: @lasting)
@@ -756,18 +756,18 @@ module Wolf3D
                              starting: @armed_with, lasting: @lasting, pictures: @pictures)
       # ...and before both of them, because a guard asks it whether to think and every piece of
       # scenery asks it whether to be looked at.
-      declare_the_rooms
-      declare_the_guards
-      declare_the_pickups
+      declare_rooms
+      declare_guards
+      declare_pickups
       declare_what_there_is_to_find
       # ...which is what the screen at the bottom of a lift reads.
-      declare_the_tally if lifts?
+      declare_tally if lifts?
       # ...and the other picture written in the big lettering, which a boss falling sets off.
-      declare_the_death_cam
-      declare_the_guards_minds
+      declare_death_cam
+      declare_guard_minds
       @cam&.works_with(@mind)
-      declare_the_standing
-      declare_the_scratch
+      declare_standing
+      declare_scratch
 
       # Every door starts shut, and a list starts empty — so it needs its slots before anything
       # can reach one by number. Enough for the busiest floor, since that is what the lists hold.
@@ -780,14 +780,14 @@ module Wolf3D
         @push_gone << 0
         @push_wait << 0
       end
-      declare_the_bar
-      declare_the_view
-      declare_what_a_pass_does
-      declare_the_clock
+      declare_bar
+      declare_view
+      declare_pass_routines
+      declare_clock
     end
 
     # WHAT A PASS OF THE GAME DOES, AS ROUTINES RATHER THAN AS ONE BLOCK — the same reason
-    # `draw_the_view` is three routines and not one, one level up.
+    # `draw_view` is three routines and not one, one level up.
     #
     # The placement chooser can only ever take a WHOLE routine into the console's quick memory,
     # and a scene's body is a routine: everything the frame does, emitted inline, in one piece.
@@ -800,17 +800,17 @@ module Wolf3D
     # Split, each part is offered the memory on its own merits and whatever fits gets it. The
     # cuts are along what a pass actually is — the world takes a step, the player acts, the lift
     # runs — so each is a thing with a name rather than an arbitrary slice of a block.
-    def declare_what_a_pass_does
-      @b.func(:the_world_takes_a_step) { move_the_world } if @pacing == :by_the_pass
+    def declare_pass_routines
+      @b.func(:step_world) { move_world } if @pacing == :by_the_pass
       # ...and the two the player does, which are read on their button's EDGE and so belong on
       # the pass whatever paces the world (see PACING). One routine each, because the two are
       # nothing like the same size — shoving a door open is a few tests where the gun is a
       # four-stage cycle with a different answer per weapon — and one routine for both would
       # make the small one wait on room for the big one.
-      @b.func(:a_door_opens) { open_a_door }
+      @b.func(:open_door) { open_door }
       declare_door_movement unless @floors.no_floor_has?(:doors)
-      @b.func(:the_player_fires) { fire }
-      @b.func(:the_lift_runs) { run_the_lift } if lifts?
+      @b.func(:fire_weapon) { fire }
+      @b.func(:run_lift) { run_lift } if lifts?
     end
 
     # DRAWING THE VIEW IS A ROUTINE, and the reason is about SIZE rather than about tidiness.
@@ -838,12 +838,12 @@ module Wolf3D
     # EACH CARRIES ITS OWN EDGES. A routine is built once for wherever it is called from, so it
     # cannot pick up a caller's clip — which is why the block that holds drawing to the view
     # goes INSIDE each of them rather than around the calls. The same reason
-    # `draw_a_standing_thing` has carried its own since there were things to stand in a room.
-    def declare_the_view
+    # `draw_standing_thing` has carried its own since there were things to stand in a room.
+    def declare_view
       # THE WALLS, which is the loop the frame really goes into: eighty rays and eighty
       # stretched columns. Insisted on, because if only one thing gets the quick memory this
       # is the one to have there.
-      @b.func(:cast_the_walls, fast: true) do
+      @b.func(:cast_walls, fast: true) do
         @b.inside 0, 0, ACROSS, VIEW_H do
           # THE CEILING AND THE FLOOR, PAINTED WHOLE AND THEN PAINTED OVER. Every wall column
           # below covers part of this, so much of these two fills never reaches the player.
@@ -868,21 +868,21 @@ module Wolf3D
           # second attempt.
           @b.dma_fill_rect 0, 0, ACROSS, HORIZON, CEILING
           @b.dma_fill_rect 0, HORIZON, ACROSS, VIEW_H - HORIZON, FLOOR_COLOR
-          where_the_eye_stands
+          place_eye
           @b.repeat(COLUMNS) { |col| cast(col) }
         end
       end
 
       # ...then everything standing among them, which sorts itself furthest-first and draws
       # through routines that carry their own edges, so this one needs none of its own.
-      @b.func(:draw_what_stands_in_the_room) { @standing.draw } if @standing
+      @b.func(:draw_standing) { @standing.draw } if @standing
 
-      @b.func(:draw_the_view) do
-        @b.call :cast_the_walls
-        @b.call :draw_what_stands_in_the_room if @standing
+      @b.func(:draw_view) do
+        @b.call :cast_walls
+        @b.call :draw_standing if @standing
         # ...and the gun last, over everything: its own routine carries its own edges, and it
         # needs none of the view's anyway — nothing it draws can leave the view.
-        draw_the_gun_if_you_are_alive
+        draw_player_weapon
       end
     end
 
@@ -898,7 +898,7 @@ module Wolf3D
     # The angle joins them for the same reason. Each ray's angle is the one before it plus the
     # spacing, so the loop carries it along and adds the spacing at the end of a pass, rather than
     # multiplying the column number out and taking half the view off it every time.
-    def where_the_eye_stands
+    def place_eye
       @eyex = @player.x.to_i
       @eyey = @player.y.to_i
       @eye_cell = (@eyey * @this_floor.width) + @eyex
@@ -918,13 +918,13 @@ module Wolf3D
     #
     # AND NOT WHILE THE DEATH CAM WATCHES. You are not there, so the gun is not, and on the replay
     # the banner flashes where it would be (DrawPlayerWeapon, wl_draw.cpp).
-    def draw_the_gun_if_you_are_alive
+    def draw_player_weapon
       return @weapons.draw if @dying.nil?
 
       if @cam.nil? || @cam.stage <= DeathCam::FIRST_HOLD
         @weapons.draw if still_playing
       elsif @cam.banner_is_up
-        @standing.draw_the_death_cam_banner
+        @standing.draw_death_cam_banner
       end
     end
 
@@ -934,7 +934,7 @@ module Wolf3D
     def start_y = @level.start.y + 0.5
     def start_view = facing_angle(@level.start.facing)
 
-    def declare_the_bar
+    def declare_bar
       @bar = StatusBar.new(build: @b, top: VIEW_H, art: @bar_art, player: @player,
                            lives: @lives.left, weapon: @weapons.in_hand, source: @source)
     end
@@ -945,10 +945,10 @@ module Wolf3D
     #
     # A variable holds whole numbers unless it is declared with a fraction, so the split is not
     # a tidiness: it is the difference between a cell number and a place inside a cell.
-    def declare_the_scratch
+    def declare_scratch
       # WHERE THE EYE STANDS, which every ray needs and none of them can change: the cell
       # the player is in, how far through it they are, and how far it is to the far side. Worked
-      # out once at the top of the view instead of sixty times inside it. See #where_the_eye_stands.
+      # out once at the top of the view instead of sixty times inside it. See #place_eye.
       @eye_cell = 0
       @eyex = 0
       @eyey = 0
@@ -1019,7 +1019,7 @@ module Wolf3D
     # How long the lever stands pulled. The original plays the lift's own recording and then
     # waits for it to finish, so the recording IS the pause and the number is read off it here
     # rather than chosen. A copy of the game without that recording, which reads nought here, falls
-    # back to LIFT_WAIT (#pull_the_lever); a whole build learns which as it plays.
+    # back to LIFT_WAIT (#pull_lever); a whole build learns which as it plays.
     def lift_wait_frames = @sounds ? @sounds.level_done_frames : 0
 
     # Every floor's share of one kind of thing, end to end, in the order the floors are played.
@@ -1029,19 +1029,19 @@ module Wolf3D
 
     # Can any floor on this cartridge be walked out of? Only a boss floor can — see Level::EXIT
     # — so nearly every cartridge builds none of the winning at all.
-    def any_floor_has_a_way_out? = !@floors.no_floor_has?(:exits)
+    def any_floor_has_exit? = !@floors.no_floor_has?(:exits)
 
     # ...and can an episode be won at all, by that or by a boss whose fall ends it?
-    def any_episode_can_end? = any_floor_has_a_way_out? || @behaviour.any?(:cam)
+    def any_episode_can_end? = any_floor_has_exit? || @behaviour.any?(:cam)
 
     # WHAT STANDS IN THE LEVEL, and it is a piece of work of its own: the guards, the scenery,
     # and the one way both of them get on the screen. All this end has to do is bring them into
     # being in the right order and hand over what they need — and the order is a real one, so it
     # is set out where they are declared rather than left to be worked out from here.
-    def declare_the_standing
+    def declare_standing
       return unless anything_stands_anywhere?
 
-      declare_the_march
+      declare_march
       @standing = Billboards.new(build: @b, things: @things, scenery: @scenery, march: @march,
                                  floors: (@floors if @floors.count > 1), this_floor: @this_floor,
                                  rooms: @rooms, piece_room: declare_piece_rooms,
@@ -1050,7 +1050,7 @@ module Wolf3D
     end
 
     # BJ'S RUN, where his pictures are on the cartridge. See VictoryMarch.
-    def declare_the_march
+    def declare_march
       return unless @victory && @things&.position_of(VictoryMarch::FIRST_PICTURE)
 
       @march = VictoryMarch.new(build: @b, player: @player, victory: @victory, things: @things, sounds: @sounds)
@@ -1076,7 +1076,7 @@ module Wolf3D
 
     # DYING NEEDS SOMETHING THAT CAN KILL YOU, so a floor with no guards on it declares none of
     # this and pays for none of it.
-    def declare_the_dying
+    def declare_dying
       return if @floors.no_floor_has?(:guards)
 
       @dying = Dying.new(build: @b, player: @player, sines: @sin, lasting: @lasting, flash: @flash, sounds: @sounds)
@@ -1089,7 +1089,7 @@ module Wolf3D
     #
     # It reads the floor for itself where no scenery was handed over. A game built without drawing
     # still has keys lying on it, and the tests of the locked doors are exactly that game.
-    def declare_the_pickups
+    def declare_pickups
       @pickups = Pickups.new(build: @b, floors: @floors, pool: @guard_pool&.pool, lives: @lives,
                              weapons: @weapons, lasting: @lasting, flash: @flash, scoring: @scoring,
                              this_floor: @this_floor, player: @player, sounds: @sounds)
@@ -1121,23 +1121,23 @@ module Wolf3D
     # THE SCREEN AT THE BOTTOM OF THE LIFT, and the bar stays under it as it does in the original.
     # A routine, because this picture costs nothing in a frame that matters and the game loop
     # keeps its quick memory for the ones that do.
-    def declare_the_tally
+    def declare_tally
       @tally = Tally.new(build: @b, player: @player, scoring: @scoring, floors: @floors, floor: @floor, records: @records,
                          playthrough: @playthrough, secret_lift: @lift_secret, lettering: big_lettering, sounds: @sounds,
                          totals: { kill: @kill_total, secret: @secret_total, treasure: @treasure_total })
-      @b.func(:the_end_of_a_floor, fast: false) do
+      @b.func(:end_floor, fast: false) do
         @tally.draw
         @bar.draw
       end
     end
 
     # THE DEATH CAM, on a cartridge holding a boss whose fall ends the episode.
-    def declare_the_death_cam
+    def declare_death_cam
       return unless @behaviour.any?(:cam)
 
       @cam = DeathCam.new(build: @b, player: @player, sines: @sin, victory: @victory, lettering: big_lettering,
                           lasting: @lasting)
-      @b.func(:the_words_before_the_replay, fast: false) do
+      @b.func(:show_replay_words, fast: false) do
         @cam.draw
         @bar.draw
       end
@@ -1155,14 +1155,14 @@ module Wolf3D
 
     # THE GUARDS THEMSELVES: where each stands and what state he is in. See GuardPool. Their minds
     # come after the things on the floor, because a guard who falls leaves one.
-    def declare_the_guards
+    def declare_guards
       return unless GuardPool.needed?(@floors)
 
       @guard_pool = GuardPool.new(build: @b, floors: @floors, tables: @this_floor.tables, behaviour: @behaviour,
                                   lasting: @lasting, difficulty: @difficulty)
     end
 
-    def declare_the_guards_minds
+    def declare_guard_minds
       return if @floors.no_floor_has?(:guards)
 
       b = @b
@@ -1181,7 +1181,7 @@ module Wolf3D
     # than about guards — see Rooms — and guards are only the first thing to ask it. A cartridge
     # whose floors are one room each, or which has no doors to join rooms with, builds none of it
     # and pays nothing.
-    def declare_the_rooms
+    def declare_rooms
       return unless Rooms.needed?(@floors)
 
       @rooms = Rooms.new(build: @b, floors: @floors, this_floor: @this_floor, door_open: @open,
@@ -1194,12 +1194,12 @@ module Wolf3D
     #
     # Read by the floor's place in the build (FloorTables#declare_per_floor), which a whole build
     # reads from the pack, where it cannot know while building that no floor has one.
-    def declare_the_way_out
-      return unless any_floor_has_a_way_out?
+    def declare_exit
+      return unless any_floor_has_exit?
 
       tables = @this_floor.tables
-      @exit_first = tables.declare_per_floor(:exit_first, width: :half) { |floor| the_way_out_of(floor.level)&.first || 1 }
-      @exit_last = tables.declare_per_floor(:exit_last, width: :half) { |floor| the_way_out_of(floor.level)&.last || 0 }
+      @exit_first = tables.declare_per_floor(:exit_first, width: :half) { |floor| exit_cells_of(floor.level)&.first || 1 }
+      @exit_last = tables.declare_per_floor(:exit_last, width: :half) { |floor| exit_cells_of(floor.level)&.last || 0 }
     end
 
     # ONE FLOOR'S WAY OUT, as the range of cell numbers its exit tiles cover — or nothing where
@@ -1211,7 +1211,7 @@ module Wolf3D
     # this way. Both floors of the game that have a way out lay their tiles side by side in one
     # row, so they do. A floor that did not would silently make a cell between them an exit, so
     # it is refused rather than allowed to be nearly right.
-    def the_way_out_of(level)
+    def exit_cells_of(level)
       cells = level.exits.map { |x, y| (y * level.width) + x }.sort
       return nil if cells.empty?
       unless cells.last - cells.first == cells.length - 1
@@ -1244,7 +1244,7 @@ module Wolf3D
       end
     end
 
-    def put_the_secret_walls_back
+    def put_secret_walls_back
       return if @floors.no_floor_has?(:pushwalls)
 
       @b.repeat(@this_floor.pushwall_count) do |wall|
@@ -1272,7 +1272,7 @@ module Wolf3D
     end
 
     # A number as a table will really hold it, to the places a variable with a fraction keeps.
-    def as_a_table_holds_it(number)
+    def round_as_table(number)
       places = VBlank::DSL::Fraction::DEFAULT_BITS
       VBlank::DSL::Fraction.scale(number, places) / (1 << places).to_f
     end
@@ -1299,23 +1299,23 @@ module Wolf3D
       @stepy.flip! if b.held(:down)
 
       if b.held(:up) || b.held(:down)
-        take_the_step
-        take_the_step if b.held(:a)
+        take_step
+        take_step if b.held(:a)
       end
       step_sideways
       note_running
 
       @pickups.update
-      reached_the_way_out
-      move_the_doors
-      move_the_walls
+      reached_exit
+      move_doors
+      move_walls
     end
 
     # THE STEP ITSELF, wherever it came from. Each direction is tried on its own, so a player
     # pressed against a wall slides along it instead of stopping dead — one of the two moves
     # still lands. A sideways step goes through exactly this, or strafing into a wall would put
     # you through it.
-    def take_the_step
+    def take_step
       @nx = @player.x
       @nx += @stepx
       if free?(@nx.to_i, @player.y.to_i)
@@ -1372,8 +1372,8 @@ module Wolf3D
         @stepy = @sin[@player.angle + QUARTER] * WALK
         @stepy.flip! if b.held(:l)
         @stepx.flip! if b.held(:r)
-        take_the_step
-        take_the_step if b.held(:a)
+        take_step
+        take_step if b.held(:a)
       end
     end
 
@@ -1397,16 +1397,16 @@ module Wolf3D
     #
     # TWO COMPARISONS, because a floor's exit cells lie side by side and so their cell numbers
     # run without a gap — checked while the cartridge is built rather than assumed (see
-    # #the_way_out_of). A floor with no way out carries a range nothing can be inside.
-    def reached_the_way_out
+    # #exit_cells_of). A floor with no way out carries a range nothing can be inside.
+    def reached_exit
       return unless @exit_first
 
       @here = (@player.y.to_i * @this_floor.width) + @player.x.to_i
-      leave_by_the_way_out if @here >= @exit_first[@floor] && @here <= @exit_last[@floor]
+      leave_by_exit if @here >= @exit_first[@floor] && @here <= @exit_last[@floor]
     end
 
     # ...AND THE CEREMONY, on a copy of the game that holds his pictures.
-    def leave_by_the_way_out
+    def leave_by_exit
       return @victory.won unless @march
 
       @march.begin_march
@@ -1427,9 +1427,9 @@ module Wolf3D
       # skipped for one — and skipped rather than added to, so a lever's number can never be read
       # as a door's or a push wall's. Only on a floor that has a lift; see the walk.
       if lifts?
-        what_a_foot_finds if @this_floor.no_lever?(@foot)
+        sort_out_foot if @this_floor.no_lever?(@foot)
       else
-        what_a_foot_finds
+        sort_out_foot
       end
       # ...and a barrel in the way stops you on open floor, which nothing else here does.
       @this_floor.when_blocked(@spot) { @can = 0 }
@@ -1442,7 +1442,7 @@ module Wolf3D
 
     # A doorway you can fit through, or a cell a push wall has left. Everything else under a foot
     # is either plain floor, which is settled above, or something solid, which needs no test.
-    def what_a_foot_finds
+    def sort_out_foot
       @this_floor.sort_out(@foot, pushwall: lambda {
         # A cell a push wall could reach is floor unless the wall is standing in it now.
         @slot = @this_floor.pushwall_in(@foot)
@@ -1460,7 +1460,7 @@ module Wolf3D
     # A PRESS, so this is on the pass with the trigger rather than on the clock with the walk:
     # the button is read on its edge, and a routine run again for each frame a late pass
     # answered for would read the same press two or three times.
-    def open_a_door
+    def open_door
       b = @b
       if b.pressed(:a)
         @nx = @player.x
@@ -1472,7 +1472,7 @@ module Wolf3D
 
         if lifts?
           if @this_floor.lever?(@foot)
-            pull_the_lever
+            pull_lever
           else
             use_what_moves
           end
@@ -1484,7 +1484,7 @@ module Wolf3D
 
     # The button meeting a wall that slides away, or a door.
     def use_what_moves
-      @this_floor.sort_out(@foot, pushwall: -> { shove_a_wall }, door: lambda {
+      @this_floor.sort_out(@foot, pushwall: -> { shove_wall }, door: lambda {
         @slot = @this_floor.door_in(@foot)
         # A locked door wants its key. Without it, nothing happens at all.
         #
@@ -1524,7 +1524,7 @@ module Wolf3D
     # where you are looking is the bigger part.
     #
     # A LEVER ALREADY PULLED IGNORES YOU, so leaning on the button does not restart the count.
-    def pull_the_lever
+    def pull_lever
       @across = @sin[@player.angle + QUARTER].abs
       @along = @sin[@player.angle].abs
       if @across > @along && @pulled < 0
@@ -1548,7 +1548,7 @@ module Wolf3D
 
     # The floor ends when that count runs out, with the screen that adds it up. Pressing on from
     # there is what takes you down, and the playthrough decides where to.
-    def run_the_lift
+    def run_lift
       if @lift_wait > 0
         @lift_wait -= 1
         @tally.floor_finished if @lift_wait == 0
@@ -1557,7 +1557,7 @@ module Wolf3D
 
     # Lean on a secret wall and it goes. Which way it goes is which way you are pushing, taken
     # to the nearer of the two axes — you cannot shove a wall diagonally.
-    def shove_a_wall
+    def shove_wall
       @slot = @this_floor.pushwall_in(@foot)
       # Only from its own cell, and only once. A wall already on the move ignores you.
       if @ahead == @push_home[@this_floor.pushwall(@slot)] && @push_step[@slot] == 0
@@ -1584,7 +1584,7 @@ module Wolf3D
 
     # Every push wall, every frame. One that has been shoved counts down to its next cell and
     # stops after two — which is what makes a secret passage a passage rather than a hole.
-    def move_the_walls
+    def move_walls
       return if @floors.no_floor_has?(:pushwalls)
 
       @b.repeat(@this_floor.pushwall_count) do |wall|
@@ -1605,7 +1605,7 @@ module Wolf3D
     # then close" a subtraction rather than a state machine.
     #
     # Standing in the doorway tops the count back up, so a door cannot shut on you.
-    def move_the_doors
+    def move_doors
       return if @floors.no_floor_has?(:doors)
 
       @b.call :move_doors
@@ -1642,7 +1642,7 @@ module Wolf3D
     # old openness is still in hand and the new one is beside it, so it is one comparison. Asked
     # anywhere else it would mean walking the doors again.
     def store_door_swing(door)
-      @rooms.a_door_moved if @swing != @open[door] if @rooms
+      @rooms.mark_door_moved if @swing != @open[door] if @rooms
       @open[door] = @swing
     end
 
@@ -1662,7 +1662,7 @@ module Wolf3D
 
       # Which way the ray points, and how far along it from one grid line to the next — one
       # answer for the lines running one way, one for the lines running the other. The angle was
-      # left pointing here by the ray before this one; see #where_the_eye_stands.
+      # left pointing here by the ray before this one; see #place_eye.
       @dx = @sin[@ang + QUARTER]
       @dy = @sin[@ang]
       @deltax = @reach[@ang + QUARTER]
@@ -1720,7 +1720,7 @@ module Wolf3D
           # that floor — you finish it by killing the boss.
           if lifts?
             if @this_floor.lever?(@cell)
-              meet_a_lever
+              meet_lever
             else
               meet_what_moves(width)
             end
@@ -1782,7 +1782,7 @@ module Wolf3D
 
     # The two things in a cell that are more than a wall, and the wall that is only a wall.
     def meet_what_moves(width)
-      @this_floor.sort_out(@cell, pushwall: -> { meet_a_pushwall(width) }, door: -> { meet_a_door }, wall: lambda {
+      @this_floor.sort_out(@cell, pushwall: -> { meet_pushwall(width) }, door: -> { meet_door }, wall: lambda {
         @hit = 1
         @wall = @cell - 1 + @side
         @isdoor = 0
@@ -1799,7 +1799,7 @@ module Wolf3D
     # and no other. That matters more than it sounds: a car has a lever on two or three of its
     # walls, and flipping them all would show the pulled picture on faces the original never
     # shows it on. See the note on pulled_picture for why those faces are worth avoiding.
-    def meet_a_lever
+    def meet_lever
       @hit = 1
       @isdoor = 0
       if @pulled == @walked
@@ -1831,7 +1831,7 @@ module Wolf3D
     # out here: where it started, plus how far it has gone in the direction it was shoved. If
     # that is this cell it is a wall like any other; if not, this cell is the floor the map
     # always said it was and the ray carries straight on.
-    def meet_a_pushwall(width)
+    def meet_pushwall(width)
       @push = @this_floor.pushwall_in(@cell)
       @pcell = @push_home[@this_floor.pushwall(@push)]
       @pcell += @push_gone[@push] * @push_step[@push]
@@ -1852,7 +1852,7 @@ module Wolf3D
     #
     # The half-cell step is the same for either kind of panel, because the distance from one
     # grid line to the next along this ray is exactly what the walk already keeps.
-    def meet_a_door
+    def meet_door
       @door = @this_floor.door_in(@cell)
 
       if @door_across[@this_floor.door(@door)] == 0

@@ -119,15 +119,15 @@ module Wolf3D
 
     def step
       if @running == 1
-        swing_the_camera
-        back_the_camera_away
+        swing_camera
+        back_camera_away
         move_him
-        count_down_the_pose
+        count_down_pose
         @picture = @pose_picture[@pose]
       end
     end
 
-    def swing_the_camera
+    def swing_camera
       if @player.angle > @south
         @player.angle -= TURN_STEP
         @player.angle = @south if @player.angle < @south
@@ -137,7 +137,7 @@ module Wolf3D
       end
     end
 
-    def back_the_camera_away
+    def back_camera_away
       if @player.y > @camera_stop
         @player.y -= CAMERA_STEP
         @player.y = @camera_stop if @player.y < @camera_stop
@@ -151,12 +151,12 @@ module Wolf3D
         else
           @y -= RUN_STEP
           @togo -= RUN_STEP
-          arrive_at_a_cell if @togo <= 0.0
+          arrive_at_cell if @togo <= 0.0
         end
       end
     end
 
-    def arrive_at_a_cell
+    def arrive_at_cell
       @togo = 1.0
       @cells -= 1
       if @cells <= 0
@@ -165,7 +165,7 @@ module Wolf3D
       end
     end
 
-    def count_down_the_pose
+    def count_down_pose
       @ticks -= Enemy::SIXTHS_A_PASS
       next_pose if @ticks <= 0
     end

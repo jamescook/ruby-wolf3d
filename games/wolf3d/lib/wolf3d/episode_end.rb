@@ -58,7 +58,7 @@ module Wolf3D
     end
 
     # WORK OUT THE TIME AND THE AVERAGES, once, as the episode ends.
-    def add_up_the_episode = @b.call(:add_up_the_episode)
+    def add_up_episode = @b.call(:add_up_episode)
     def draw_summary = @summary.draw
     def draw_page = @page_picture.draw
 
@@ -96,7 +96,7 @@ module Wolf3D
       @episode_of = b.table :article_episode, @floors.map { |f| f.index / Floors::PER_EPISODE }, width: :byte
       @summary = b.keep_showing(:episode_summary) { paint_summary }
       @page_picture = b.keep_showing(:article_page) { paint_page }
-      b.func(:add_up_the_episode, fast: false) { add_up }
+      b.func(:add_up_episode, fast: false) { add_up }
     end
 
     # EVERY ARTICLE'S PAGES, LINES rows of COLUMNS bytes each, and where each episode's start.
@@ -146,7 +146,7 @@ module Wolf3D
 
     def draw_ratio(label, value, y)
       @lettering.write label, FIGURES_X - GAP - @lettering.width_of(label), y
-      @lettering.draw_a_figure value, FIGURES_X, y, digits: 3
+      @lettering.draw_figure value, FIGURES_X, y, digits: 3
       @lettering.write "%", PERCENT_X, y
     end
 
