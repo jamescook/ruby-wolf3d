@@ -405,6 +405,15 @@ module Wolf3D
                else
                  Wolf3D::Source::BAKED
                end
+      # THE SHELL'S FIRST SCREEN, which asks for the player's copy before the game can start. The
+      # copy is a folder of the original's files, not a ROM, so the line that asks for it says so.
+      # Only a shell build runs this block (VBlank's original.md, "The first screen").
+      if holding.whole?
+        shell_screen do |first|
+          first.title "WOLFENSTEIN 3D"
+          first.labels load_rom: "LOAD GAME FOLDER"
+        end
+      end
       # WOLFENSTEIN'S OWN MENU ART, or nil for a release whose pictures we cannot name — and
       # then the cartridge boots straight into the game, because there is nothing to write a
       # menu with. The same pictures hold the lettering of the screen between floors.
