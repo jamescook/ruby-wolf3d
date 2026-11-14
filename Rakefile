@@ -98,9 +98,12 @@ end
 # The check compares whole builds as a player gets them. A WOLF3D_* dial left in the environment
 # reaches neither build today (wolf3d.rb reads the environment only when it is the file run), and
 # this keeps it so: the check stops before it starts if any dial is set.
+#
+# Must read the dials alone, never the whole game: the check loads wolf3d.rb to find the game it
+# declares, and a game already loaded here declares nothing the second time.
 namespace :shell do
   task :refuse_dials do
-    require_relative "#{GAME}/lib/wolf3d"
+    require_relative "#{GAME}/lib/wolf3d/dials"
     set = Wolf3D.settings_from(ENV).keys.map { |name| Wolf3D::DIALS.fetch(name) }
     unless set.empty?
       abort "shell:check: #{set.join(', ')} is set. The check compares whole builds with no dials. " \
@@ -132,10 +135,9 @@ end
 
 # The WOLF3D_* dials that are set, as --set arguments for the framework's own `vblank` command.
 # wolf3d.rb reads the environment only when it is the file run, and under `vblank` it is not, so
-# the dials have to be handed over. Loading the library to learn their names costs a second, and
-# keeps one list of them.
+# the dials have to be handed over. Their names come from the one list of them, read on its own.
 def dial_arguments
-  require_relative "#{GAME}/lib/wolf3d"
+  require_relative "#{GAME}/lib/wolf3d/dials"
   settings = Wolf3D.settings_from(ENV).map { |name, value| "#{name}=#{value}" }
   settings.empty? ? [] : ["--set", *settings]
 end

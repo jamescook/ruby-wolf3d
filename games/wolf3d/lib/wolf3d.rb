@@ -29,6 +29,7 @@ require "fileutils"
 # The compressions every id Software game of the time keeps its data in, which know nothing about
 # this one. They are the repository's own lib/, beside games/.
 require_relative "../../../lib/id_software"
+require_relative "wolf3d/dials"
 require_relative "wolf3d/game_data"
 require_relative "wolf3d/vanilla"
 require_relative "wolf3d/palette"
@@ -175,20 +176,6 @@ module Wolf3D
 
   def self.maps = Ractor.current[:wolf3d_maps] ||= data && Maps.from(data)
 
-  # THE DIALS, as the environment spells them and as the build is told them. A build is handed
-  # its settings (`GAME.program(settings: { floors: 1 })`, `vblank build games/wolf3d/wolf3d.rb --set
-  # floors=1`); the environment is read only where a cartridge is built from the command line —
-  # wolf3d.rb's last line — so a test building one floor never changes what another build sees.
-  DIALS = { episodes: "WOLF3D_EPISODES", from: "WOLF3D_FROM", floors: "WOLF3D_FLOORS",
-            start: "WOLF3D_START", armed: "WOLF3D_ARMED", ammo: "WOLF3D_AMMO",
-            screen: "WOLF3D_SCREEN", seed: "WOLF3D_SEED", music: "WOLF3D_MUSIC", hold: "WOLF3D_HOLD" }.freeze
-
-  # The settings the environment asks for — only the dials it actually sets, so an unset one
-  # takes the game's own default.
-  def self.settings_from(env)
-    DIALS.filter_map { |name, var| [name, env[var]] unless env[var].to_s.strip.empty? }.to_h
-  end
-
   # WHERE THE RANDOM NUMBERS START. Every roll in the game is a guard's: whether he hits, how hard,
   # which way he dodges. The cartridge starts them in one place on every boot and they advance only
   # when something rolls, so the same presses already play the same game. This moves that place, to
@@ -229,7 +216,7 @@ module Wolf3D
 
   # A number, a list of them, or a range — "1", "1,3", "2-4", or any of those joined by commas.
   def self.episodes_named(asked)
-    wanted = asked.split(",").flat_map { |part| an_episode_range(part) }.uniq.sort
+    wanted = asked.split(",").flat_map { |part| episode_range(part) }.uniq.sort
     outside = wanted.reject { |n| (1..maps.episodes).cover?(n) }
     return wanted if outside.empty?
 
@@ -239,7 +226,7 @@ module Wolf3D
           "or a range like 2-4."
   end
 
-  def self.an_episode_range(part)
+  def self.episode_range(part)
     first, last = part.split("-", 2).map { |n| Integer(n.strip) }
     (first..(last || first)).to_a
   rescue ArgumentError
