@@ -38,8 +38,16 @@ module Wolf3D
       game.data_pack(from: from, version: VERSION, formats: [MapPlaneFormat], cache: CACHE) do |slots|
         PARTS.each_value { |part| part.declare(slots) }
         # The routine is a program of its own, and each part's block runs on its builder: self here.
+        # A part in pieces (`unpack_pieces`, the music's songs) is built once a piece, each a program
+        # VBlank may play on a worker of its own beside the others.
         PARTS.each do |name, part|
-          slots.fill_from_copy(name) { |copy, pack, release| part.new(self, copy, pack, release).fill }
+          if part.respond_to?(:unpack_pieces)
+            slots.fill_from_copy(name, pieces: part.unpack_pieces) do |copy, pack, release, piece|
+              part.new(self, copy, pack, release, piece).fill
+            end
+          else
+            slots.fill_from_copy(name) { |copy, pack, release| part.new(self, copy, pack, release).fill }
+          end
         end
       end
     end

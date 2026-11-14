@@ -12,9 +12,14 @@ module Wolf3D
   # test_floor_unpacking holds them together.
   #
   # Each song has a room of its own in music_samples, as long as its track runs in either release
-  # (AdlibMusic::TICKS), at SONG_AT, and its length in samples beside it in music_length: nought for
-  # a song this copy lacks, which the shareware does for most. Each song is played from the copy and
-  # nothing another song left, so the songs could be played apart, each on a core of its own.
+  # (AdlibMusic::TICKS), at song_at, and its length in samples beside it in music_length: nought for
+  # a song this copy lacks, which the shareware does for most.
+  #
+  # A SONG IS A PIECE OF ITS OWN (unpack_pieces): each is played from the copy and nothing another
+  # song left, so VBlank builds this part once a song and may play the songs side by side, each on a
+  # worker of its own, joining their rooms in order. The song is a number the routine reads as it
+  # runs (one program plays every piece), and its room and its length are its pieces of the two
+  # slots, written from nought.
   #
   # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables. The
@@ -51,10 +56,14 @@ module Wolf3D
     # Where each song's room starts in music_samples.
     def self.song_at = rooms.each_with_object([0]) { |room, starts| starts << (starts.last + room) }.first(numbers.length)
 
-    # The slots the music takes, declared on +slots+ (the data pack's).
+    # The pieces the part is built in, one a song.
+    def self.unpack_pieces = numbers.length
+
+    # The slots the music takes, declared on +slots+ (the data pack's): a song's room and its length
+    # are its pieces of them.
     def self.declare(slots)
-      slots.samples :music_samples, count: rooms.sum
-      slots.numbers :music_length, count: numbers.length, width: :word, signed: false
+      slots.samples :music_samples, count: rooms.sum, pieces: rooms
+      slots.numbers :music_length, count: numbers.length, width: :word, signed: false, pieces: numbers.length
     end
 
     # The chip's operators, two to a channel.
@@ -85,12 +94,14 @@ module Wolf3D
       :last, :before_last
     )
 
-    # +b+ is the routine's builder, and +copy+, +pack+ and +release+ what `fill_from_copy` hands it.
-    def initialize(b, copy, pack, release)
+    # +b+ is the piece's builder, +copy+, +pack+ and +release+ what `fill_from_copy` hands it, and
+    # +song+ the piece: the song's place in MusicUnpacking.numbers.
+    def initialize(b, copy, pack, release, song)
       @b = b
       @copy = copy
       @pack = pack
       @release = release
+      @song = song
     end
 
     def fill
@@ -98,8 +109,8 @@ module Wolf3D
       @audio = @copy.file("AUDIOT.#{@release}")
       @numbers = @b.table(:music_number, self.class.numbers, width: :byte)
       @rooms = @b.table(:music_room, self.class.rooms, width: :word)
-      @song_at = @b.table(:music_song_at, self.class.song_at, width: :word)
       @loudest = @b.table(:music_loudest, AdlibMusic::LOUDEST, width: :half)
+      @samples = @pack[:music_samples].piece(@song)
       @cell_operators = @b.table(:music_cell_operator, CELL_OPERATORS, width: :byte)
       @vibrato_shape = @b.table(:music_vibrato_shape, LIFTED_VIBRATO_SHAPE, width: :byte)
       @chip = Opl2Routine.new(@b, :music_chip, Opl2Track::CLOCK, count: OPERATORS)
@@ -121,30 +132,30 @@ module Wolf3D
       @limit = 0
       @scale = 0
       @dither = 0
-      @b.repeat(self.class.numbers.length) { |song| render(song) }
+      render
     end
 
     private
 
-    # SONG +song+ (its place in MusicUnpacking.numbers) into its room: each write, then its wait in
-    # ticks, as Opl2Track#render. What is left of the room is counted and stays nought.
-    def render(song)
+    # THE SONG into its room: each write, then its wait in ticks, as Opl2Track#render. What is left
+    # of the room is counted and stays nought.
+    def render
       @written = 0
-      @room = @rooms[song]
-      find(song)
+      @room = @rooms[@song]
+      find
       if @held
-        set_up(song)
-        play_writes(song)
+        set_up
+        play_writes
       end
-      @pack[:music_length][song] = @written
+      @pack[:music_length].piece(@song)[0] = @written
       @copy.count_written @room - @written
     end
 
     # WHERE THE TRACK'S WRITES ARE, into @from, and how many, into @writes: AdlibMusic#writes. @held
     # is false for a track this copy lacks, and for one whose length would lie outside AUDIOT, which
     # only a damaged copy has. A log running past the end of AUDIOT is cut to the writes there.
-    def find(song)
-      chunk = AdlibMusic::FIRST_CHUNK + @numbers[song]
+    def find
+      chunk = AdlibMusic::FIRST_CHUNK + @numbers[@song]
       @held = false
       if chunk + 1 < @head.size / 4
         @from = @head.word(4 * chunk)
@@ -161,19 +172,19 @@ module Wolf3D
 
     # The chip as Opl2Track.new leaves it, and the scale its samples are taken to the byte by:
     # Opl2Track#render at the computer's rate, a step a sample.
-    def set_up(song)
+    def set_up
       @channels.each { |list| list.fill 0 }
       @b.repeat(OPERATORS) { |op| @chip.reset(op) }
       @tremolo_shift = Opl2::TREMOLO_SHIFT
       @vibrato_shift = Opl2Track::VIBRATO_SHIFT
       @steps = 0
       @dither = Opl2Track::DITHER_SEED
-      @limit = @loudest[@numbers[song]]
+      @limit = @loudest[@numbers[@song]]
       @scale = (Opl2Track::LOUDEST_SAMPLE << Opl2Track::SCALE_BITS) / @limit
     end
 
     # Opl2Track#play: each write, then a tick of steps for each tick of its wait.
-    def play_writes(song)
+    def play_writes
       write = 0
       while write < @writes
         at = @from + (write * AdlibMusic::WRITE_BYTES)
@@ -181,7 +192,7 @@ module Wolf3D
         wait = @audio.half(at + 2)
         while wait > 0
           start_tick
-          @b.repeat(Opl2Track::STEPS_PER_TICK) { play_step(song) }
+          @b.repeat(Opl2Track::STEPS_PER_TICK) { play_step }
           wait -= 1
         end
         write += 1
@@ -253,14 +264,14 @@ module Wolf3D
 
     # ONE STEP OF THE NINE CHANNELS, which at the computer's rate is one sample, written into the
     # song's room: Opl2Track#play's step and Opl2Track#sample_of.
-    def play_step(song)
+    def play_step
       sum = 0
       @b.repeat(Opl2Track::CHANNELS) do |c|
         sum += step_channel(c) if @chip.sounding?(c * 2) || @chip.sounding?((c * 2) + 1)
       end
       @steps += 1
       if @written < @room
-        @pack[:music_samples][@song_at[song] + @written] = sample_of(sum)
+        @samples[@written] = sample_of(sum)
         @copy.count_written 1
         @written += 1
       end
