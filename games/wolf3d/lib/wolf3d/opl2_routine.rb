@@ -3,40 +3,44 @@
 module Wolf3D
   # OPL2::OPERATOR AS GAME CODE, for the data pack's routine: AdlibUnpacking plays the effects
   # through it and MusicUnpacking the music. Each method is Opl2::Operator's of the same name, step
-  # for step, reading Opl2's tables and the clock's; Opl2 says what each step is and why. An operator
-  # is an Operator, the routine's variables for what Opl2::Operator keeps in itself.
+  # for step, reading Opl2's tables and the clock's; Opl2 says what each step is and why.
+  #
+  # A BANK OF OPERATORS, each field a list with an item per operator, and every method takes the
+  # operator's number: one the routine works out as it runs (the operator a write to the chip
+  # names, the channel a loop is on) or one written in. So the routine holds each method once
+  # however many operators it plays, and a loop over them is a loop as it runs, never the method
+  # written out once for each.
   #
   # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
   # branch in it.
   class Opl2Routine
-    # One operator's registers and envelope, each field a variable of the routine's.
-    Operator = Struct.new(:block, :fnum, :doubled_multiple, :key_scale_rate, :holds_sustain, :vibrato, :tremolo,
-                          :level, :key_scale, :attack, :decay, :sustain, :release, :wave, :stage, :loss, :risen,
-                          :phase, :step, :rise, :decay_fall, :release_fall, :scale_loss) do
+    # One list of each, an item per operator.
+    Operators = Struct.new(
       # The pitch the operator's channel is set to (#tune): its octave and its frequency number.
-      game_variables :block, :fnum
+      :block, :fnum,
       # The settings written to the chip's CHAR_REGISTER: tremolo and vibrato on or off, whether the
       # envelope holds at the sustain level while the key is down, whether the rates follow the key,
       # and the frequency multiple, kept doubled so the half setting stays whole.
-      game_variables :tremolo, :vibrato, :holds_sustain, :key_scale_rate, :doubled_multiple
+      :tremolo, :vibrato, :holds_sustain, :key_scale_rate, :doubled_multiple,
       # The settings written to SCALE_REGISTER, ATTACK_REGISTER, SUSTAIN_REGISTER and WAVE_REGISTER:
       # how quiet the operator is and how much quieter higher notes get, the envelope's four rates and
       # levels, and which of the four waves it plays.
-      game_variables :level, :key_scale, :attack, :decay, :sustain, :release, :wave
+      :level, :key_scale, :attack, :decay, :sustain, :release, :wave,
       # Worked out from the pitch and the settings by #retune, so #step does not work them out each
       # sample: how far the phase moves a sample, how fast the attack rises, how fast decay and
       # release fall, and how much quieter the key makes the operator.
-      game_variables :step, :rise, :decay_fall, :release_fall, :scale_loss
+      :step, :rise, :decay_fall, :release_fall, :scale_loss,
       # The envelope as it moves (#move_envelope): its stage, how quiet it is now, and how far the
       # attack has gone.
-      game_variables :stage, :loss, :risen
+      :stage, :loss, :risen,
       # Where the operator is in its wave.
-      game_variables :phase
-    end
+      :phase
+    )
 
-    # +b+ is the routine's builder. +prefix+ names this chip's tables apart from any other's, and
-    # +clock+ (Opl2.clock) is how often #step is called.
-    def initialize(b, prefix, clock)
+    # +b+ is the routine's builder. +prefix+ names this chip's tables and lists apart from any
+    # other's, +clock+ (Opl2.clock) is how often #step is called, and +count+ how many operators the
+    # bank holds.
+    def initialize(b, prefix, clock, count:)
       @b = b
       @sine = @b.table(:"#{prefix}_sine", Opl2::SINE, width: :half)
       @gain = @b.table(:"#{prefix}_gain", Opl2::GAIN, width: :half)
@@ -46,125 +50,131 @@ module Wolf3D
       @doubled_multiples = @b.table(:"#{prefix}_doubled_multiple", Opl2::DOUBLED_MULTIPLES, width: :byte)
       @key_scale_loss = @b.table(:"#{prefix}_key_scale_loss", Opl2::KEY_SCALE_LOSS, width: :byte)
       @phase_ratio = clock.phase_ratio
+      @ops = Operators.new(*Operators.members.map do |field|
+        @b.list(:"_#{prefix}_#{field}", capacity: count, full_of: 0)
+      end)
     end
 
-    # A new operator, every register nought.
-    def operator = Operator.new(*Array.new(Operator.members.length, 0))
+    # Opl2::Operator#initialize for operator +op+: every register nought and the key up.
+    def reset(op)
+      @ops.block[op] = 0
+      @ops.fnum[op] = 0
 
-    # Opl2::Operator#initialize: every register nought and the key up.
-    def reset(operator)
-      operator.block = 0
-      operator.fnum = 0
+      @ops.tremolo[op] = 0
+      @ops.vibrato[op] = 0
+      @ops.holds_sustain[op] = 0
+      @ops.key_scale_rate[op] = 0
+      @ops.doubled_multiple[op] = Opl2::DOUBLED_MULTIPLES[0]
 
-      operator.tremolo = 0
-      operator.vibrato = 0
-      operator.holds_sustain = 0
-      operator.key_scale_rate = 0
-      operator.doubled_multiple = Opl2::DOUBLED_MULTIPLES[0]
+      @ops.level[op] = 0
+      @ops.key_scale[op] = 0
+      @ops.attack[op] = 0
+      @ops.decay[op] = 0
+      @ops.sustain[op] = 0
+      @ops.release[op] = 0
+      @ops.wave[op] = 0
 
-      operator.level = 0
-      operator.key_scale = 0
-      operator.attack = 0
-      operator.decay = 0
-      operator.sustain = 0
-      operator.release = 0
-      operator.wave = 0
+      @ops.step[op] = 0
+      @ops.rise[op] = 0
+      @ops.decay_fall[op] = 0
+      @ops.release_fall[op] = 0
+      @ops.scale_loss[op] = 0
 
-      operator.step = 0
-      operator.rise = 0
-      operator.decay_fall = 0
-      operator.release_fall = 0
-      operator.scale_loss = 0
+      @ops.stage[op] = Opl2::OFF
+      @ops.loss[op] = Opl2::SILENT << Opl2::ENVELOPE_BITS
+      @ops.risen[op] = 0
 
-      operator.stage = Opl2::OFF
-      operator.loss = Opl2::SILENT << Opl2::ENVELOPE_BITS
-      operator.risen = 0
-
-      operator.phase = 0
-      retune(operator)
+      @ops.phase[op] = 0
+      retune(op)
     end
 
-    # A WRITE OF +value+ TO ONE OF THE OPERATOR'S FIVE REGISTERS, +kind+ being which (Opl2's
+    # A WRITE OF +value+ TO ONE OF OPERATOR +op+'S FIVE REGISTERS, +kind+ being which (Opl2's
     # CHAR_REGISTER and the rest), either of them a number or one the routine read:
     # Opl2::Operator#char= and the four after it.
-    def write_register(operator, kind, value)
+    def write_register(op, kind, value)
       register = value
       if kind == Opl2::CHAR_REGISTER
-        operator.tremolo = (register >> 7) & 1
-        operator.vibrato = (register >> 6) & 1
-        operator.holds_sustain = (register >> 5) & 1
-        operator.key_scale_rate = (register >> 4) & 1
-        operator.doubled_multiple = @doubled_multiples[register & 0x0f]
+        @ops.tremolo[op] = (register >> 7) & 1
+        @ops.vibrato[op] = (register >> 6) & 1
+        @ops.holds_sustain[op] = (register >> 5) & 1
+        @ops.key_scale_rate[op] = (register >> 4) & 1
+        @ops.doubled_multiple[op] = @doubled_multiples[register & 0x0f]
       elsif kind == Opl2::SCALE_REGISTER
-        operator.key_scale = register >> 6
-        operator.level = (register & 0x3f) * Opl2::LEVEL_STEPS
+        @ops.key_scale[op] = register >> 6
+        @ops.level[op] = (register & 0x3f) * Opl2::LEVEL_STEPS
       elsif kind == Opl2::ATTACK_REGISTER
-        operator.attack = register >> 4
-        operator.decay = register & 0x0f
+        @ops.attack[op] = register >> 4
+        @ops.decay[op] = register & 0x0f
       elsif kind == Opl2::SUSTAIN_REGISTER
-        operator.release = register & 0x0f
+        @ops.release[op] = register & 0x0f
         sustain = register >> 4
-        operator.sustain = (sustain * Opl2::SUSTAIN_STEPS) << Opl2::ENVELOPE_BITS
-        operator.sustain = Opl2::LOWEST_SUSTAIN << Opl2::ENVELOPE_BITS if sustain == Opl2::LOWEST_SUSTAIN_LEVEL
+        @ops.sustain[op] = (sustain * Opl2::SUSTAIN_STEPS) << Opl2::ENVELOPE_BITS
+        @ops.sustain[op] = Opl2::LOWEST_SUSTAIN << Opl2::ENVELOPE_BITS if sustain == Opl2::LOWEST_SUSTAIN_LEVEL
       elsif kind == Opl2::WAVE_REGISTER
-        operator.wave = register & 3
+        @ops.wave[op] = register & 3
       end
-      retune(operator)
+      retune(op)
     end
 
     # Opl2::Operator#tune.
-    def tune(operator, block, fnum)
-      operator.block = block
-      operator.fnum = fnum
-      retune(operator)
+    def tune(op, block, fnum)
+      @ops.block[op] = block
+      @ops.fnum[op] = fnum
+      retune(op)
     end
 
     # Opl2::Operator#key_on.
-    def key_on(operator)
-      if operator.stage == Opl2::OFF || operator.stage == Opl2::RELEASE
-        operator.risen = 0
-        if operator.attack == Opl2::FASTEST_REGISTER
-          operator.stage = Opl2::DECAY
-          operator.loss = 0
+    def key_on(op)
+      stage = @ops.stage[op]
+      if stage == Opl2::OFF || stage == Opl2::RELEASE
+        @ops.risen[op] = 0
+        if @ops.attack[op] == Opl2::FASTEST_REGISTER
+          @ops.stage[op] = Opl2::DECAY
+          @ops.loss[op] = 0
         else
-          operator.stage = Opl2::ATTACK
+          @ops.stage[op] = Opl2::ATTACK
         end
       end
     end
 
-    def key_off(operator)
-      operator.stage = Opl2::RELEASE if operator.stage != Opl2::OFF
+    def key_off(op)
+      @ops.stage[op] = Opl2::RELEASE if @ops.stage[op] != Opl2::OFF
     end
 
     # Opl2::Operator#vibrate.
-    def vibrate(operator, shape, shift)
-      if operator.vibrato == 1
-        fnum = operator.fnum
-        operator.step = phase_step(operator, fnum + (((fnum >> 7) * shape) >> shift))
+    def vibrate(op, shape, shift)
+      if @ops.vibrato[op] == 1
+        fnum = @ops.fnum[op]
+        @ops.step[op] = phase_step(op, fnum + (((fnum >> 7) * shape) >> shift))
       end
     end
 
+    # Whether operator +op+ is sounding at all: its envelope is not off.
+    def sounding?(op) = @ops.stage[op] != Opl2::OFF
+
     # Opl2::Operator#quiet?.
-    def quiet?(operator)
-      operator.stage == Opl2::OFF || (operator.loss >> Opl2::ENVELOPE_BITS) + operator.level >= Opl2::QUIET
+    def quiet?(op)
+      @ops.stage[op] == Opl2::OFF || (@ops.loss[op] >> Opl2::ENVELOPE_BITS) + @ops.level[op] >= Opl2::QUIET
     end
 
-    # ONE SAMPLE OF +operator+, bent by +bend+ of the sine's places and +tremor+ quieter where its
-    # tremolo is on: Opl2::Operator#step.
-    def step(operator, bend, tremor)
+    # ONE SAMPLE OF OPERATOR +op+, bent by +bend+ of the sine's places and +tremor+ quieter where
+    # its tremolo is on: Opl2::Operator#step.
+    def step(op, bend, tremor)
       half = Opl2::SINE_PLACES / 2
-      move_envelope(operator)
-      operator.phase = (operator.phase + operator.step) & Opl2::PHASE_MASK
-      loss = (operator.loss >> Opl2::ENVELOPE_BITS) + operator.level + operator.scale_loss
-      loss += tremor if operator.tremolo == 1
+      move_envelope(op)
+      phase = (@ops.phase[op] + @ops.step[op]) & Opl2::PHASE_MASK
+      @ops.phase[op] = phase
+      loss = (@ops.loss[op] >> Opl2::ENVELOPE_BITS) + @ops.level[op] + @ops.scale_loss[op]
+      loss += tremor if @ops.tremolo[op] == 1
       loss = Opl2::SILENT if loss > Opl2::SILENT
-      place = ((operator.phase >> Opl2::PHASE_FRACTION_BITS) + bend) & (Opl2::SINE_PLACES - 1)
+      place = ((phase >> Opl2::PHASE_FRACTION_BITS) + bend) & (Opl2::SINE_PLACES - 1)
+      shape = @ops.wave[op]
       wave = 0
-      if operator.wave == 0
+      if shape == 0
         wave = @sine[place]
-      elsif operator.wave == 1
+      elsif shape == 1
         wave = @sine[place] if place < half
-      elsif operator.wave == 2
+      elsif shape == 2
         wave = @sine[place & (half - 1)]
       elsif (place & (half / 2)) == 0
         wave = @sine[place & (half - 1)]
@@ -175,20 +185,22 @@ module Wolf3D
     private
 
     # Opl2::Operator#retune.
-    def retune(operator)
-      operator.step = phase_step(operator, operator.fnum)
-      key_code = (operator.block * 2) | ((operator.fnum >> 9) & 1)
+    def retune(op)
+      block = @ops.block[op]
+      fnum = @ops.fnum[op]
+      @ops.step[op] = phase_step(op, fnum)
+      key_code = (block * 2) | ((fnum >> 9) & 1)
       offset = key_code >> 2
-      offset = key_code if operator.key_scale_rate == 1
-      operator.rise = @rise[rate(operator.attack, offset)]
-      operator.decay_fall = @fall[rate(operator.decay, offset)]
-      operator.release_fall = @fall[rate(operator.release, offset)]
-      operator.scale_loss = scale_loss(operator)
+      offset = key_code if @ops.key_scale_rate[op] == 1
+      @ops.rise[op] = @rise[rate(@ops.attack[op], offset)]
+      @ops.decay_fall[op] = @fall[rate(@ops.decay[op], offset)]
+      @ops.release_fall[op] = @fall[rate(@ops.release[op], offset)]
+      @ops.scale_loss[op] = scale_loss(op)
     end
 
     # Opl2::Operator#phase_step.
-    def phase_step(operator, fnum)
-      ((((fnum << operator.block) * @phase_ratio) >> Opl2::PHASE_RATIO_BITS) * operator.doubled_multiple) >> 1
+    def phase_step(op, fnum)
+      ((((fnum << @ops.block[op]) * @phase_ratio) >> Opl2::PHASE_RATIO_BITS) * @ops.doubled_multiple[op]) >> 1
     end
 
     # The chip's rate for a register's setting, +offset+ from the key: Opl2::Operator#rate.
@@ -202,9 +214,9 @@ module Wolf3D
     end
 
     # Opl2::Operator#scale_loss.
-    def scale_loss(operator)
-      key_scale = operator.key_scale
-      cut = @key_scale_loss[operator.fnum >> 6] - (Opl2::KEY_SCALE_OCTAVE * (Opl2::TOP_BLOCK - operator.block))
+    def scale_loss(op)
+      key_scale = @ops.key_scale[op]
+      cut = @key_scale_loss[@ops.fnum[op] >> 6] - (Opl2::KEY_SCALE_OCTAVE * (Opl2::TOP_BLOCK - @ops.block[op]))
       cut = 0 if cut < 0
       if key_scale == 0
         cut = 0
@@ -217,41 +229,46 @@ module Wolf3D
     end
 
     # Opl2::Operator#move_envelope.
-    def move_envelope(operator)
+    def move_envelope(op)
       silent = Opl2::SILENT << Opl2::ENVELOPE_BITS
-      if operator.stage == Opl2::ATTACK
-        rise(operator)
-      elsif operator.stage == Opl2::DECAY
-        fall_toward(operator, operator.sustain, operator.decay_fall)
-        operator.stage = Opl2::SUSTAIN if operator.loss >= operator.sustain
-      elsif operator.stage == Opl2::SUSTAIN
-        if operator.holds_sustain == 0
-          fall_toward(operator, silent, operator.release_fall)
-          operator.stage = Opl2::OFF if operator.loss >= silent
+      stage = @ops.stage[op]
+      if stage == Opl2::ATTACK
+        rise(op)
+      elsif stage == Opl2::DECAY
+        sustain = @ops.sustain[op]
+        fall_toward(op, sustain, @ops.decay_fall[op])
+        @ops.stage[op] = Opl2::SUSTAIN if @ops.loss[op] >= sustain
+      elsif stage == Opl2::SUSTAIN
+        if @ops.holds_sustain[op] == 0
+          fall_toward(op, silent, @ops.release_fall[op])
+          @ops.stage[op] = Opl2::OFF if @ops.loss[op] >= silent
         end
-      elsif operator.stage == Opl2::RELEASE
-        fall_toward(operator, silent, operator.release_fall)
-        operator.stage = Opl2::OFF if operator.loss >= silent
+      elsif stage == Opl2::RELEASE
+        fall_toward(op, silent, @ops.release_fall[op])
+        @ops.stage[op] = Opl2::OFF if @ops.loss[op] >= silent
       end
     end
 
     # Opl2::Operator#rise.
-    def rise(operator)
-      if operator.rise > 0
-        operator.risen += operator.rise
-        if operator.risen >= Opl2::ATTACK_FULL
-          operator.loss = 0
-          operator.stage = Opl2::DECAY
+    def rise(op)
+      rise = @ops.rise[op]
+      if rise > 0
+        risen = @ops.risen[op] + rise
+        @ops.risen[op] = risen
+        if risen >= Opl2::ATTACK_FULL
+          @ops.loss[op] = 0
+          @ops.stage[op] = Opl2::DECAY
         else
-          operator.loss = @attack_loss[operator.risen >> Opl2::ATTACK_PLACE_BITS] << Opl2::ENVELOPE_BITS
+          @ops.loss[op] = @attack_loss[risen >> Opl2::ATTACK_PLACE_BITS] << Opl2::ENVELOPE_BITS
         end
       end
     end
 
     # One sample down toward +floor+ by +fall+; the caller asks whether the loss has got there
     # (Opl2::Operator#fallen_to?).
-    def fall_toward(operator, floor, fall)
-      operator.loss += fall if operator.loss < floor
+    def fall_toward(op, floor, fall)
+      loss = @ops.loss[op]
+      @ops.loss[op] = loss + fall if loss < floor
     end
   end
 end

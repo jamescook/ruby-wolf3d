@@ -51,6 +51,10 @@ module Wolf3D
                             Opl2::WAVE_REGISTER].freeze
     BLOCK_BYTE = 22
 
+    # The effects play on one channel of the chip, its two operators the chip routine's first two.
+    MODULATOR = 0
+    CARRIER = 1
+
     # The slots the effects take, declared on +slots+ (the data pack's).
     def self.declare(slots)
       slots.samples :adlib_samples, count: ROOM_SAMPLES.sum
@@ -73,9 +77,7 @@ module Wolf3D
       @numbers = @b.table(:adlib_number, self.class.numbers, width: :byte)
       @rooms = @b.table(:adlib_room, ROOM_SAMPLES, width: :half)
       @effect_at = @b.table(:adlib_effect_at, EFFECT_AT, width: :word)
-      @chip = Opl2Routine.new(@b, :adlib_chip, Opl2::NATIVE_CLOCK)
-      @modulator = @chip.operator
-      @carrier = @chip.operator
+      @chip = Opl2Routine.new(@b, :adlib_chip, Opl2::NATIVE_CLOCK, count: CARRIER + 1)
       @written = 0
       @length = 0
       @room = 0
@@ -104,8 +106,8 @@ module Wolf3D
       @room = @rooms[effect]
       find(effect)
       if @held
-        set_up(@modulator, 0)
-        set_up(@carrier, 1)
+        set_up(MODULATOR)
+        set_up(CARRIER)
         @clock = 0
         @sum = 0
         @in_sum = 0
@@ -143,39 +145,35 @@ module Wolf3D
       end
     end
 
-    # One operator as the instrument sets it, +side+ nought for the modulator and one for the
-    # carrier, at the effect's block: Opl2#operator_of.
-    def set_up(operator, side)
-      at = @from + INSTRUMENT_BYTE + side
-      @chip.reset(operator)
+    # Operator +op+ (MODULATOR or CARRIER, which is also its side of each register pair in the
+    # instrument) as the instrument sets it, at the effect's block: Opl2#operator_of.
+    def set_up(op)
+      at = @from + INSTRUMENT_BYTE + op
+      @chip.reset(op)
       INSTRUMENT_REGISTERS.each_with_index do |kind, n|
-        @chip.write_register(operator, kind, @audio.byte(at + (2 * n)))
+        @chip.write_register(op, kind, @audio.byte(at + (2 * n)))
       end
-      @chip.tune(operator, @block, 0)
+      @chip.tune(op, @block, 0)
     end
 
     def play_notes(effect)
       tick = 0
       while tick < @notes
         key_note(@audio.byte(@from + AdlibSounds::HEADER_BYTES + tick))
-        left = Opl2::NATIVE_SAMPLES_PER_TICK
-        while left > 0
-          play_sample(effect)
-          left -= 1
-        end
+        @b.repeat(Opl2::NATIVE_SAMPLES_PER_TICK) { play_sample(effect) }
         tick += 1
       end
     end
 
     def play_tail(effect)
-      @chip.key_off(@modulator)
-      @chip.key_off(@carrier)
+      @chip.key_off(MODULATOR)
+      @chip.key_off(CARRIER)
       left = Opl2::TAIL_SAMPLES
-      quiet = @chip.quiet?(@carrier)
+      quiet = @chip.quiet?(CARRIER)
       while left > 0 && !quiet
         play_sample(effect)
         left -= 1
-        quiet = @chip.quiet?(@carrier)
+        quiet = @chip.quiet?(CARRIER)
       end
     end
 
@@ -186,10 +184,10 @@ module Wolf3D
       count = (2 * Opl2::TREMOLO_PEAK) - count if count >= Opl2::TREMOLO_PEAK
       @tremor = count >> Opl2::TREMOLO_SHIFT
       if note == 0
-        @chip.key_off(@modulator)
-        @chip.key_off(@carrier)
+        @chip.key_off(MODULATOR)
+        @chip.key_off(CARRIER)
       else
-        [@modulator, @carrier].each do |operator|
+        [MODULATOR, CARRIER].each do |operator|
           @chip.tune(operator, @block, note)
           @chip.key_on(operator)
         end
@@ -201,8 +199,8 @@ module Wolf3D
     # it, so the length ends at the last sound.
     def play_sample(effect)
       bend = 0
-      bend = @chip.step(@modulator, 0, @tremor) if @modulator.stage != Opl2::OFF
-      @sum += @chip.step(@carrier, bend, @tremor) if @carrier.stage != Opl2::OFF
+      bend = @chip.step(MODULATOR, 0, @tremor) if @chip.sounding?(MODULATOR)
+      @sum += @chip.step(CARRIER, bend, @tremor) if @chip.sounding?(CARRIER)
       @clock += 1
       @in_sum += 1
       if @in_sum == Opl2::RATE_DIVIDER
