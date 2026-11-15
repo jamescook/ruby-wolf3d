@@ -11,7 +11,7 @@
 # chip at the rate the Advance plays it. Then it says how many notes and instruments the song is and
 # how many bytes the instruments take in the Super Nintendo sound chip's own format (nine bytes for
 # every sixteen samples). Writes the game's own music to files, so they stay under tmp/ and out of git.
-require_relative "../lib/wolf3d"
+require_relative "../snes_song"
 require "vblank/diagnostics"
 require "fileutils"
 
