@@ -207,8 +207,10 @@ module Wolf3D
     #
     # +music+ is the Music on this cartridge, or nil on one with none. +source+ is where the build's
     # pictures and alphabets come from (Source).
-    def initialize(build:, view:, art:, palette:, sound_setting:, starting_on: NOTICE, music: nil, source: Source::BAKED)
+    def initialize(build:, view:, art:, palette:, sound_setting:, starting_on: NOTICE, music: nil, source: Source::BAKED,
+                   measured_playing: nil)
       @b = build
+      @measured_playing = measured_playing
       @view = view
       @art = art
       @palette = palette
@@ -757,8 +759,10 @@ module Wolf3D
 
     # --- THE GAME ----------------------------------------------------------------------------
 
+    # +measured_playing+ is what the build presses in the playing scene while it measures it
+    # (Wolf3D::MEASURING_TAPE); nil measures it with nobody at the controls.
     def declare_game
-      @b.scene(:playing) do
+      @b.scene(:playing, measure_holding: @measured_playing) do
         @view.update
         pausing
         arriving

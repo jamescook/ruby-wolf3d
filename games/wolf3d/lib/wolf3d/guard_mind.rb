@@ -1278,7 +1278,11 @@ module Wolf3D
         @b.call :check_cell_open
         @pool.each { |man| refuse_cell_of(man) } if @clear == 1
       end
-      @b.func(:check_man_in_step) do
+      # INSISTED ON, because the build's measurement never sees it: it runs only on a step taken
+      # with a man within NEARBY_CELLS, and no tape walks into a man in the few frames a build
+      # measures. Walking about among guards it is the second dearest thing in a frame after the
+      # walls, and from the cartridge it cost twice that.
+      @b.func(:check_man_in_step, fast: true) do
         @man_in_step = 0
         @pool.each { |man| refuse_step_at(man) }
       end

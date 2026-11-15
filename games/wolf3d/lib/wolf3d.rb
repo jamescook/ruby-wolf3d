@@ -356,6 +356,12 @@ module Wolf3D
     err.puts e.message
   end
 
+  # WHAT THE BUILD PLAYS IN THE PLAYING SCENE WHILE IT MEASURES THE GAME, to choose what goes in the
+  # console's quick memory. Measured with nobody at the controls, nothing comes near you, and a
+  # routine only a fight runs measures at nothing and is left in the cartridge, where a fight then
+  # runs it at less than half the speed. The tape walks forward firing, so the guards wake and come.
+  MEASURING_TAPE = VBlank::Playthroughs::Tape.read(File.expand_path("../measure-in-a-fight.tape", __dir__))
+
   GAME = VBlank.game(TITLE, consoles: %i[gba]) do
     # Drawn on the tear-free screen, and it has to be. A first-person view repaints every
     # pixel every frame, and this one costs more than a frame holds — so on a screen the
@@ -445,7 +451,8 @@ module Wolf3D
                                   holding: holding)
         menus = Wolf3D::Menus.new(build: self, view: view, art: menu_art,
                                   palette: Wolf3D.palette, sound_setting: sound_setting, music: music,
-                                  starting_on: Wolf3D.pick_screen(boot_screen), source: source)
+                                  starting_on: Wolf3D.pick_screen(boot_screen), source: source,
+                                  measured_playing: Wolf3D::MEASURING_TAPE)
         game_loop { menus.update }
       else
         game_loop { view.update }
