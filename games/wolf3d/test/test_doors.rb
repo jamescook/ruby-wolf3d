@@ -119,6 +119,44 @@ class TestDoors < Minitest::Test
                     "a door cannot shut on somebody standing in it"
   end
 
+  # A MAN IN THE DOORWAY HOLDS IT OPEN TOO, which is the original's CloseDoor (wl_act1.cpp): a door
+  # whose time is up does not start to shut while anybody is in its cell. Nothing in the game
+  # holds a guard still once he has seen you, and he sees anybody close enough to open a door, so
+  # the corridor holds him: he stands in the doorway with the player in the one cell on his west
+  # and a locked door on his east, and has nowhere to go. Long after its time the door is still
+  # wide. With nobody in it the same door has shut.
+  DOORWAY = [7, 8].freeze
+  LOCKED_BEYOND = [8, 8].freeze
+
+  def corridor_with_doorway(guards)
+    map = Array.new(SIDE * SIDE, WALL)
+    (2..6).each { |x| map[(8 * SIDE) + x] = FLOOR }
+    map[(8 * SIDE) + DOORWAY.first] = Wolf3D::Level::DOORS.first
+    map[(8 * SIDE) + LOCKED_BEYOND.first] = Wolf3D::Level::LOCKED_DOORS.first
+    (9..10).each { |x| map[(8 * SIDE) + x] = FLOOR }
+    level_of(map, SIDE, player: [6, 8], guards: guards)
+  end
+
+  def guard_in_doorway_run(guards)
+    press = 5
+    Reference.new.input_each_frame { |f| f == press ? [:a] : [] }
+             .run(view_of(corridor_with_doorway(guards), drawing: false),
+                  frames: press + FP::DOOR_LINGER + 120)
+  end
+
+  def test_a_man_in_the_doorway_holds_it_open
+    run = guard_in_doorway_run([[*DOORWAY, :east]])
+
+    assert_equal DOORWAY.first, run.pool(:guard, :x).first.to_i, "the guard is still in the doorway"
+    assert_in_delta FP::DOOR_WIDE, door_open(run, 0), 0.001, "a door does not shut on a man in it"
+  end
+
+  def test_with_nobody_in_the_doorway_it_shuts
+    run = guard_in_doorway_run([])
+
+    assert_in_delta 0.0, door_open(run, 0), 0.001, "nobody in the way, so it has shut"
+  end
+
   # --- keys ---
 
   def test_a_locked_door_stays_shut_without_its_key

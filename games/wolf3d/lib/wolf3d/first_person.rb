@@ -1708,7 +1708,19 @@ module Wolf3D
             @linger[door] = @wait - 1
             # The last frame of standing open: after this one it starts to swing shut, which is
             # the moment to hear it. Tested here rather than on the way down so it sounds once.
-            @sounds.door_shuts if @wait == 1
+            # A man in the doorway keeps it at this last frame, and it asks again on the next pass,
+            # as CloseDoor is asked again every tic until it can shut (wl_act1.cpp, DoorOpen).
+            if @wait == 1
+              if @mind
+                if @mind.man_in_doorway?(@this_floor.cell_of_door(door))
+                  @linger[door] = 1
+                else
+                  @sounds.door_shuts
+                end
+              else
+                @sounds.door_shuts
+              end
+            end
             @swing.approach! DOOR_WIDE, DOOR_STEP
             store_door_swing(door)
           elsif @swing > 0.0

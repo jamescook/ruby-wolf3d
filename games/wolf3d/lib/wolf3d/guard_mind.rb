@@ -67,6 +67,9 @@ module Wolf3D
     # Where a walking man will stand (#refuse_cell_of_standing), or the cell past a door
     # (#play_door_sound).
     game_variables :man_x, :man_y, saved: false
+    # A door whose time is up (#man_in_doorway?): the number the map holds for its cell, and whether
+    # a man is in the way of its shutting.
+    game_variables :doorway_code, :man_in_doorway, saved: false
     # #blocked_around: the box asked about and whether a corner of it is in something solid
     # (ProjectileTryMove).
     game_variables :boxx, :boxy, :boxsize, :blocked, saved: false
@@ -393,6 +396,9 @@ module Wolf3D
 
       @man_x = 0.0
       @man_y = 0.0
+
+      @doorway_code = 0
+      @man_in_doorway = 0
     end
 
     # ONE GUARD, ONE FRAME. Count his state down, move him on when it runs out, then let him
@@ -1289,9 +1295,22 @@ module Wolf3D
         @man_nearby = 0
         @pool.each { |man| note_man_nearby(man) }
       end
+      @b.func(:check_man_in_doorway) do
+        @man_in_doorway = 0
+        @pool.each { |man| note_man_in_doorway(man) }
+      end
     end
 
     public
+
+    # IS A MAN IN THE WAY OF THIS DOOR SHUTTING? +code+ is the number the map holds for the door's
+    # cell. Asked only on the pass a door's time runs out, so the walk over every man is paid once
+    # a door, not every pass for every door.
+    def man_in_doorway?(code)
+      @doorway_code = code
+      @b.call :check_man_in_doorway
+      @man_in_doorway == 1
+    end
 
     # A WALK OVER EVERY MAN FOR EVERY STEP IS DEAR, and on most steps nobody is near. So this looks
     # for anybody within NEARBY_CELLS every few passes, and steps look closer only when somebody is.
@@ -1330,6 +1349,29 @@ module Wolf3D
     #
     # The original asks only where the step ends, which leaves you stuck to a man who walked up to
     # you. A step that takes you further from him is allowed, so you can always leave.
+    # CLOSEDOOR WILL NOT SHUT ON ANYTHING SOLID (wl_act1.cpp): a man whose cell is the doorway, or
+    # one in the cell beside it whose body reaches into it, MINDIST past his middle. Asking the cell
+    # under each of the four edges of his body is both tests at once, whichever way the door runs.
+    # A body is not solid, and the man inside the machine is not on the floor.
+    DOOR_MIN_DIST = 0x5800 / 65_536.0
+
+    def note_man_in_doorway(man)
+      return note_standing_man_in_doorway(man) unless @behaviour.man_inside?
+
+      note_standing_man_in_doorway(man) if man.state != @behaviour.inside
+    end
+
+    def note_standing_man_in_doorway(man)
+      if man.hp > 0
+        @man_x = man.x
+        @man_y = man.y
+        @man_in_doorway = 1 if @this_floor.cell_at((@man_x + DOOR_MIN_DIST).to_i, @man_y.to_i) == @doorway_code
+        @man_in_doorway = 1 if @this_floor.cell_at((@man_x - DOOR_MIN_DIST).to_i, @man_y.to_i) == @doorway_code
+        @man_in_doorway = 1 if @this_floor.cell_at(@man_x.to_i, (@man_y + DOOR_MIN_DIST).to_i) == @doorway_code
+        @man_in_doorway = 1 if @this_floor.cell_at(@man_x.to_i, (@man_y - DOOR_MIN_DIST).to_i) == @doorway_code
+      end
+    end
+
     def refuse_step_at(man)
       return refuse_step_at_standing(man) unless @behaviour.man_inside?
 
