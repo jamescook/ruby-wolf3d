@@ -28,3 +28,7 @@ test/test_keeping_time.rb
 # The real thing: the whole game builds, and a cartridge runs on the emulator.
 test/test_wolf3d_builds.rb
 test/test_wolf3d_on_hardware.rb
+
+# The game a player can be given: the shell, with none of the original in it, unpacks their copy and
+# plays as the game built from it does. Nothing else builds the shell, so without this the two drift.
+test/test_shell.rb
