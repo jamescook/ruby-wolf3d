@@ -75,7 +75,7 @@ module Wolf3D
     # ...AND WHAT MOVES ON EVERY PASS rather than every think counts in sixths of the same units and
     # comes down by six: half a think, the same rate in a finer count. See Thrown and ScreenFlash.
     SIXTHS = 6
-    SIXTHS_A_PASS = 6
+    SIXTHS_PER_PASS = 6
 
     # +fires+ marks a state whose END is an attack — a shot, or a dog's jaws: the original hangs
     # its actions on leaving a state rather than on being in one, so a guard aims, fires, and
@@ -564,7 +564,7 @@ module Wolf3D
     # and the banner of a death cam with one whose fall runs it.
     def pictures
       states.flat_map { |s| s.turns ? (0...POSES).map { |n| s.picture + n } : [s.picture] }
-            .uniq.sort.map { |offset| first_picture + offset } + pictures_of_what_it_throws +
+            .uniq.sort.map { |offset| first_picture + offset } + thrown_pictures +
         (ends_episode? ? [DEATH_CAM_PICTURE] : [])
     end
 
@@ -576,7 +576,7 @@ module Wolf3D
     # T_Shoot takes a third off the distance for these two, and only these two: "ss are better shots".
     def better_shot? = %i[ss hans].include?(name)
 
-    def pictures_of_what_it_throws = states.filter_map(&:fires).uniq.flat_map { |what| THROWN_PICTURES.fetch(what, []) }
+    def thrown_pictures = states.filter_map(&:fires).uniq.flat_map { |what| THROWN_PICTURES.fetch(what, []) }
 
     # CAN IT OPEN A DOOR? TryWalk walks a dog, a fake Hitler and a ghost by CHECKDIAG even on a
     # straight line, and that stops at a door, where everyone else's CHECKSIDE calls OpenDoor.

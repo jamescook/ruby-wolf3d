@@ -32,7 +32,7 @@ module Wolf3D
     PISTOL = 5
     CHAIN_GUN = 6        # the gatling gun, as the original's own art calls it
     GUNS = [PISTOL, MACHINE_GUN, CHAIN_GUN].freeze
-    NOTICES_YOU = 0     # "Halt!" — a guard the moment he sees you
+    HALT = 0             # "Halt!" — a guard the moment he sees you
     GUARD_FIRES = 21     # ...and his gun
     SLURP = 22           # Hitler going down, and what is left of somebody being eaten
     YEAH = 32            # BJ, jumping for joy
@@ -63,7 +63,7 @@ module Wolf3D
     # FirstSighting (wl_state.cpp), who fires what is T_Shoot (wl_act2.cpp), and who dies how is
     # A_DeathScream. The numbers are wolfdigimap's. A kind not named makes no sound there, or one of
     # the AdLib effects, which is the same thing here: a mutant has seen you in silence.
-    SIGHTING = Ractor.make_shareable({ guard: NOTICES_YOU, officer: 27, ss: 7, dog: 1, hans: 8, gretel: 43,
+    SIGHTING = Ractor.make_shareable({ guard: HALT, officer: 27, ss: 7, dog: 1, hans: 8, gretel: 43,
                                        gift: 37, fat: 38, schabbs: 25, fake: 23, mecha: 18, hitler: 18 })
     FIRING = Ractor.make_shareable({ guard: GUARD_FIRES, officer: GUARD_FIRES, mutant: GUARD_FIRES,
                                      gretel: GUARD_FIRES, ss: 11, hans: 10, mecha: 10, hitler: 10 })

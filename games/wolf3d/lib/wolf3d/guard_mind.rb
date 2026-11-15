@@ -86,7 +86,7 @@ module Wolf3D
     HAUNT = Enemy::THINKING.fetch(:haunt)
 
     # ...and the ways of attacking, the same way.
-    WITH_A_GUN = Enemy::ATTACKS.fetch(:gun)
+    WITH_GUN = Enemy::ATTACKS.fetch(:gun)
     WITH_TEETH = Enemy::ATTACKS.fetch(:teeth)
     MORPHS = Enemy::ATTACKS.fetch(:morph)
     FINISHED = Enemy::ATTACKS.fetch(:cam)
@@ -255,9 +255,9 @@ module Wolf3D
       # WHAT EACH KIND SOUNDS LIKE, as places in the list of what this cartridge's kinds say.
       if @sounds
         names = rows.map { |n| @behaviour.kind_at(n).name }
-        @sees_you_says = b.table :guard_sees_you_says, names.map { |name| @sounds.voice(Sounds::SIGHTING[name]) }, width: :byte
-        @fires_says = b.table :guard_fires_says, names.map { |name| @sounds.voice(Sounds::FIRING[name]) }, width: :byte
-        @dies_says = b.table :guard_dies_says, names.map { |name| @sounds.voice(Sounds::DYING[name]) }, width: :byte
+        @sighting_voice = b.table :guard_sighting_voice, names.map { |name| @sounds.voice(Sounds::SIGHTING[name]) }, width: :byte
+        @firing_voice = b.table :guard_firing_voice, names.map { |name| @sounds.voice(Sounds::FIRING[name]) }, width: :byte
+        @dying_voice = b.table :guard_dying_voice, names.map { |name| @sounds.voice(Sounds::DYING[name]) }, width: :byte
         declare_rare_scream(rows)
       end
 
@@ -287,7 +287,7 @@ module Wolf3D
       # for what that is worth and why it can be done at all.
       declare_line_walk
       declare_walkable_test
-      declare_what_is_thrown
+      declare_thrown
       declare_jobs
 
       # WHOSE TURN IT IS. Flipped each time this routine runs, and a guard thinks on the turns
@@ -400,7 +400,7 @@ module Wolf3D
     # think — which is the order the original does it in, and it matters: a state that has just
     # begun thinks on the frame it begins.
     def think(guard)
-      return thinks_it_through(guard) if @rooms.nil?
+      return act(guard) if @rooms.nil?
 
       # ...UNLESS HE HAS NO REASON TO, which is the original's own first line here (wl_play.cpp,
       # DoActor): a guard thinks if he has ever been seen, or if the room he is in is open to the
@@ -413,10 +413,10 @@ module Wolf3D
       #
       # `|` AND NOT `||`, because this runs for half the guards every pass. The right side reads a
       # list, so `||` would keep its answer in a variable of its own to skip it. `|` is one test.
-      thinks_it_through(guard) if (guard.awake == 1) | @rooms.open_to_player?(guard.x, guard.y)
+      act(guard) if (guard.awake == 1) | @rooms.open_to_player?(guard.x, guard.y)
     end
 
-    def thinks_it_through(guard)
+    def act(guard)
       @state = guard.state
       step_state(guard)
 
@@ -456,7 +456,7 @@ module Wolf3D
 
     # WHAT IS IN THE AIR IS DECLARED HERE, between the tests it borrows and the jobs that throw it. A
     # cartridge where nobody throws anything has none of it.
-    def declare_what_is_thrown
+    def declare_thrown
       declare_box_test if @behaviour.throws? || @cam
       return unless @behaviour.throws?
 
@@ -505,11 +505,11 @@ module Wolf3D
     # to throw anything asks nothing about that.
     def attack_player(guard)
       @blow = @attacks_of[@state]
-      fire_at_player(guard) if @blow == WITH_A_GUN
+      fire_at_player(guard) if @blow == WITH_GUN
       bite_player(guard) if @blow == WITH_TEETH if @behaviour.any?(:teeth)
       @thrown.throw_from(guard, @blow - FIRST_THROWN) if @blow >= FIRST_THROWN if @thrown
       hitler_morph(guard) if @blow == MORPHS if @behaviour.man_inside?
-      @cam.he_is_down(guard) if @blow == FINISHED if @cam
+      @cam.hold_on_boss(guard) if @blow == FINISHED if @cam
       cry_out if @blow == CRIES_OUT if @sounds
       tread(guard) if @blow == TREADS if @behaviour.any?(:tread) && @sounds
       @sounds.slurp if @blow == SLURPS if @behaviour.any?(:slurp) && @sounds
@@ -517,11 +517,11 @@ module Wolf3D
 
     # HE CRIES OUT, in his own voice, or one of eight if he is a guard (A_DeathScream).
     def cry_out
-      return @sounds.dies(@dies_says[@state]) if @rare_scream_floor.nil?
+      return @sounds.dies(@dying_voice[@state]) if @rare_scream_floor.nil?
 
       @try = 0
       roll_rare_scream
-      @sounds.dies(@dies_says[@state]) if @try == 0
+      @sounds.dies(@dying_voice[@state]) if @try == 0
     end
 
     # THE ONE THE ORIGINAL KEEPS BACK: on the tenth floor of an episode, one fall in 256 by anything
@@ -618,7 +618,7 @@ module Wolf3D
     def fire_at_player(guard)
       # HEARD WHETHER OR NOT IT LANDS, and before either question is asked. A guard fires; the
       # chance and the line of sight decide what it does to you, not whether he pulled.
-      @sounds&.say(@fires_says[@state])
+      @sounds&.say(@firing_voice[@state])
       @dx = @player.x - guard.x
       @dy = @player.y - guard.y
       line_of_sight(guard)
@@ -753,7 +753,7 @@ module Wolf3D
       guard.noticed = 1
       # "Halt!" — which is the one sound in this game that tells you something you could not
       # otherwise know: that you have been seen, and by how many.
-      @sounds&.say(@sees_you_says[@blow])
+      @sounds&.say(@sighting_voice[@blow])
     end
 
     # CAN HE SEE YOU? Three questions in order, cheapest first. Are you near enough that it does
@@ -904,12 +904,12 @@ module Wolf3D
     # left of a map, a quarter for one at the far side. That is how far through a door a guard
     # sees, and so how far a bullet goes, in the game everybody played.
     def stop_line_at(cell)
-      # A lever is a wall tile in the original's map, and sort_out is asked only of a cell that is
+      # A lever is a wall tile in the original's map, and dispatch_cell is asked only of a cell that is
       # not one. A cartridge with no lift on any floor has none to test for.
       if lifts? && @this_floor.lever?(cell)
         @clear = 0
       else
-        @this_floor.sort_out(cell, door: lambda {
+        @this_floor.dispatch_cell(cell, door: lambda {
           @slot = @this_floor.door_in(cell)
           @line_middle = @line_cross - (@line_slope * 0.5)
           @clear = 0 if @line_middle > @open[@slot] * CROSSING_STEPS_PER_CELL
@@ -978,7 +978,7 @@ module Wolf3D
     # stop to throw, or sidestep. Distance has nothing to do with whether it does (T_Schabb, T_Gift,
     # T_Fat).
     def throw_or_back_off(guard)
-      throw_if_it_will(guard, THROW_CHANCE)
+      try_throw(guard, THROW_CHANCE)
       if @think_of[guard.state] == THROW
         @dodging = @clear
         @b.call :guard_select_chase_or_run_dir if guard.togo <= 0.0
@@ -989,7 +989,7 @@ module Wolf3D
     # A FAKE HITLER DOES NOT BACK OFF and does not throw often. Sidestepping is all he ever does,
     # with a clear line or without one (T_Fake).
     def breathe_fire_or_walk(guard)
-      throw_if_it_will(guard, FLAME_CHANCE)
+      try_throw(guard, FLAME_CHANCE)
       if @think_of[guard.state] == FLAME
         @dodging = 1
         select_chase_or_dodge_dir(guard) if guard.togo <= 0.0
@@ -1026,7 +1026,7 @@ module Wolf3D
     end
 
     # WITH NO ROOM IN THE AIR IT DOES NOT TRY, which is the original's `objfreelist`.
-    def throw_if_it_will(guard, chance)
+    def try_throw(guard, chance)
       @dx = @player.x - guard.x
       @dy = @player.y - guard.y
       line_of_sight(guard)
@@ -1357,7 +1357,7 @@ module Wolf3D
       @clear = 0
       @shut_door = 0
       @clear = 1 if @ahead == 0
-      @this_floor.sort_out(@ahead, door: lambda {
+      @this_floor.dispatch_cell(@ahead, door: lambda {
         @slot = @this_floor.door_in(@ahead)
         if @open[@slot] >= FirstPerson::DOOR_WIDE
           @clear = 1
@@ -1552,7 +1552,7 @@ module Wolf3D
           hit[:ticks] = @ticks_of[@blow]
           hit[:togo] = 0.0
           hit[:noticed] = 1
-          @sounds&.say(@sees_you_says[hit[:state]])
+          @sounds&.say(@sighting_voice[hit[:state]])
         end
         # ...and then the flinch, for a kind that has one. Odd or even decides which of the two
         # it wears, so the same wound twice running does not look like a repeat.

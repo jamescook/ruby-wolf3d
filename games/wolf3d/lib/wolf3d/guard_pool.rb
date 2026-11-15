@@ -156,7 +156,7 @@ module Wolf3D
                             capacity: @floors.room_for(:guards), widths: widths
       first_guards = @tables.first_guards_while_building(Guards::DEFAULT_DIFFICULTY)
       stand_up_first_floor(first_guards) if first_guards
-      declare_where_they_start
+      declare_guard_starts
       stand_up_first_floor_from_tables unless first_guards
     end
 
@@ -210,7 +210,7 @@ module Wolf3D
     # WHERE HE STANDS AND HOW is a floor's own (FloorTables#declare_items); WHAT HE STARTS AS follows
     # from his kind and whether he patrols, so a whole build keeps that once for each
     # (FloorTables#declare_guard_rule).
-    def declare_where_they_start
+    def declare_guard_starts
       tables = @tables
       everyone = ->(floor) { guards_of(floor) }
       @home_x = tables.declare_items(:guard_home_x, slot: :guard_x, plus: 0.5) { |f| guards_of(f).map { |g| g.x + 0.5 } }

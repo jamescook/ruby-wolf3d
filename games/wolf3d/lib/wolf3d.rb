@@ -207,7 +207,7 @@ module Wolf3D
   # release: all six episodes is an 8MB cartridge and about a minute to build, against 4MB and
   # eight seconds for one. So the whole game is the default and trimming it is for when you are
   # building over and over.
-  def self.which_episodes(asked = nil)
+  def self.pick_episodes(asked = nil)
     asked = asked.to_s.strip
     return (1..maps.episodes).to_a if asked.empty?
 
@@ -245,8 +245,8 @@ module Wolf3D
   # carries three times the guards and three times the scenery of the first — so "what does a
   # frame cost" has no single answer for a game, only one per floor. WOLF3D_FLOORS on its own
   # is also the fastest build there is, which is what you want while changing something else.
-  def self.which_floors(episodes: nil, from: 0, floors: nil)
-    picked = which_episodes(episodes).flat_map { |episode| maps.floors_of(episode) }
+  def self.pick_floors(episodes: nil, from: 0, floors: nil)
+    picked = pick_episodes(episodes).flat_map { |episode| maps.floors_of(episode) }
     picked = picked.drop(Integer(from))
     floors ? picked.first(Integer(floors)) : picked
   end
@@ -331,7 +331,7 @@ module Wolf3D
   #   WOLF3D_SCREEN=credits ruby games/wolf3d/wolf3d.rb
   #
   # The screens are: notice, title, credits, menu, episodes, difficulty, playing, load, scores, won.
-  def self.which_screen(asked) = Menus.screen_named(asked&.to_s)
+  def self.pick_screen(asked) = Menus.screen_named(asked&.to_s)
 
   def self.vswap = Ractor.current[:wolf3d_vswap] ||= data && Vswap.from(data)
   def self.adlib = Ractor.current[:wolf3d_adlib] ||= data && AdlibSounds.from(data)
@@ -393,7 +393,7 @@ module Wolf3D
     which = if holding.whole? && !floors_picked
               (0...Wolf3D::Holding::FLOORS).to_a
             elsif Wolf3D.maps
-              Wolf3D.which_floors(episodes: episodes, from: from, floors: how_many)
+              Wolf3D.pick_floors(episodes: episodes, from: from, floors: how_many)
             end
 
     if which
@@ -445,7 +445,7 @@ module Wolf3D
                                   holding: holding)
         menus = Wolf3D::Menus.new(build: self, view: view, art: menu_art,
                                   palette: Wolf3D.palette, sound_setting: sound_setting, music: music,
-                                  starting_on: Wolf3D.which_screen(boot_screen), source: source)
+                                  starting_on: Wolf3D.pick_screen(boot_screen), source: source)
         game_loop { menus.update }
       else
         game_loop { view.update }

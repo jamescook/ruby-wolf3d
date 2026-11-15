@@ -58,7 +58,7 @@ class TestScreenFlash < Minitest::Test
     one = played(6) { |f| f == 2 ? [:b] : [] }
     two = played(6) { |f| [2, 4].include?(f) ? [:b] : [] }
 
-    assert_equal Flash::BONUS_COUNT - (Wolf3D::Enemy::SIXTHS_A_PASS * 3), two[:screen_flash_bonus], "three passes since the second"
+    assert_equal Flash::BONUS_COUNT - (Wolf3D::Enemy::SIXTHS_PER_PASS * 3), two[:screen_flash_bonus], "three passes since the second"
     assert_operator two[:screen_flash_bonus], :>, one[:screen_flash_bonus]
   end
 

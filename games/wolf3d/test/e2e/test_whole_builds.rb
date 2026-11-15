@@ -242,7 +242,7 @@ class TestWholeBuilds < Minitest::Test
 
   # HOW MUCH THERE IS TO FIND IS THE SAME held either way: the men to kill, the walls that move
   # and the treasure the screen between floors counts against, which a whole build reads from the
-  # data pack (FirstPerson#declare_what_there_is_to_find), on the first floor and the second.
+  # data pack (FirstPerson#declare_floor_totals), on the first floor and the second.
   def test_the_floor_totals_are_the_same_held_whole
     real_copy
     [0, 1].each do |from|

@@ -21,11 +21,11 @@ module Wolf3D
     # WORKING ROOM, every name below: one frame's, and given its first number in
     # #declare_scratch in the same groups.
     #
-    # Where a thing stands from the eye (#place, #size_it_on_screen): its offset from the player,
+    # Where a thing stands from the eye (#place, #size_on_screen): its offset from the player,
     # how far in front and to the side that comes to, and the size one over that distance gives.
     # wolf4sdl: wl_draw.cpp, TransformActor's gx/gy, nx/ny and scale.
     game_variables :rx, :ry, :fwd, :sideways, :scale, saved: false
-    # What one thing comes to on screen, which the queue keeps (#size_it_on_screen, #pick_pose):
+    # What one thing comes to on screen, which the queue keeps (#size_on_screen, #pick_pose):
     # its picture, which of eight ways round it shows, where it lands across, how tall it stands
     # and its top row. wolf4sdl: wl_draw.cpp, visobj_t's shapenum, viewx and viewheight.
     game_variables :shape, :pose, :cx, :theight, :ttop, saved: false
@@ -36,7 +36,7 @@ module Wolf3D
     # The queue, furthest first (#add_to_queue, #draw_queue): how many are in it, and
     # the slot being moved along.
     game_variables :seen, :at, saved: false
-    # Drawing one thing (#read_shape, #any_of_it_on_screen, #draw_strips, #draw_strip):
+    # Drawing one thing (#read_shape, #band_visible, #draw_strips, #draw_strip):
     # the picture's first and last columns and rows that hold anything, the rows of the screen
     # those come to, and the walk across the picture strip by strip.
     game_variables :pfirst, :plast, :ptop, :pbottom, :band_top, :band_bottom, :tex, :tstep, :tstrip, :tcol,
@@ -123,7 +123,7 @@ module Wolf3D
       @pool&.each { |guard| look_at_guard(guard) }
       @thrown&.pool&.each { |shot| look_at_something_thrown(shot) }
       look_at_bj if @march
-      @b.call :draw_what_is_on_screen
+      @b.call :draw_queue
     end
 
     # THE WORDS DEATH CAM, a thing as tall as the view standing in the middle of it, over everything
@@ -166,7 +166,7 @@ module Wolf3D
       @last_row = edges.last_row
 
       declare_scenery
-      declare_what_guards_leave
+      declare_guard_drops
       declare_guards
 
       # DRAWING ONE OF THEM IS A ROUTINE, and it has to be. It is by far the biggest piece of
@@ -197,7 +197,7 @@ module Wolf3D
       b.func(:draw_standing_thing, fast: true) do
         b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
           read_shape
-          draw_strips if any_of_it_on_screen
+          draw_strips if band_visible
         end
       end
 
@@ -208,7 +208,7 @@ module Wolf3D
       # happens except that all of it runs from the cartridge, at about two and a half times
       # the price.
       b.func(:remember_standing_thing) { remember_standing_thing }
-      b.func(:draw_what_is_on_screen) { draw_queue }
+      b.func(:draw_queue) { draw_queue }
     end
 
     # WORKING ROOM: where a thing is relative to the eye, and what that comes to on screen — a
@@ -313,7 +313,7 @@ module Wolf3D
     # draws none, which is how a test that ships only the guards' own pictures stays honest: the
     # ammunition still works, there is simply nothing to draw. A built game asks for the picture
     # (see Pickups.pictures).
-    def declare_what_guards_leave
+    def declare_guard_drops
       return if @pickups.nil? || @pool.nil?
 
       # WHICH PICTURE, read by what he left — a clip from nearly everybody and a machine gun from
@@ -352,7 +352,7 @@ module Wolf3D
     # ...and the second half, once something is known to be in front of you: how far to the SIDE
     # of the line you are looking down it is, divided by that same distance, is where it lands
     # across the screen. A standing thing is as wide as it is tall, so one size does for both.
-    def size_it_on_screen
+    def size_on_screen
       @sideways = @ry * @player.cos
       @sideways -= @rx * @player.sin
 
@@ -380,7 +380,7 @@ module Wolf3D
     # walks every strip of that square, down the whole height of the screen, and finds nothing:
     # the clip is invisible AND it costs about what the whole room costs. This is one
     # multiplication and two comparisons, once for the thing rather than once for each strip.
-    def any_of_it_on_screen
+    def band_visible
       @band_top = @ttop + ((@theight * @ptop) / FP::TEX)
       @band_bottom = @ttop + ((@theight * (@pbottom + 1)) / FP::TEX)
       @band_top < 160 && @band_bottom > 0
@@ -433,7 +433,7 @@ module Wolf3D
         # Asked here rather than first: a piece you have picked up is one of a few hundred, and
         # this way only the ones you could see pay for the question at all.
         if @pickups.still_there(piece)
-          size_it_on_screen
+          size_on_screen
           @shape = @piece_shape[at]
           @b.call :remember_standing_thing
         end
@@ -468,8 +468,8 @@ module Wolf3D
     def look_at_something_thrown(shot)
       place(shot.x, shot.y, NUDGE)
       if @fwd > NEAREST
-        size_it_on_screen
-        pick_which_of_eight(shot.dir)
+        size_on_screen
+        calc_rotate(shot.dir)
         @shape = @thrown.shape_of[shot.row] + (@pose * @thrown.turns_of[shot.row])
         @b.call :remember_standing_thing
       end
@@ -480,7 +480,7 @@ module Wolf3D
       if @march.running == 1
         place(@march.x, @march.y, NUDGE)
         if @fwd > NEAREST
-          size_it_on_screen
+          size_on_screen
           @shape = @march.picture
           @b.call :remember_standing_thing
         end
@@ -494,7 +494,7 @@ module Wolf3D
       # Behind the eye, or all but touching it. Everything below costs something, and this one
       # comparison is what a guard on the far side of the floor pays.
       if @fwd > NEAREST
-        size_it_on_screen
+        size_on_screen
         pick_pose(guard)
         @b.call :remember_standing_thing
         if @shows == 1
@@ -534,11 +534,11 @@ module Wolf3D
     # doing something you see the same way from wherever you stand — so the state says whether
     # the answer above counts for anything at all.
     def pick_pose(guard)
-      pick_which_of_eight(guard.dir)
+      calc_rotate(guard.dir)
       @shape = @mind.picture_of[guard.state] + (@pose * @mind.turns_of[guard.state])
     end
 
-    def pick_which_of_eight(dir)
+    def calc_rotate(dir)
       @pose = @dir_angle[dir] - @player.angle
       @pose -= (@cx - (FP::ACROSS / 2)) / FP::COLUMN_W
       @pose += (FP::TURN / 2) + (FP::TURN / (Enemy::POSES * 2))

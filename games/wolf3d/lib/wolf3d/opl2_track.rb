@@ -39,7 +39,7 @@ module Wolf3D
     # are not there.
     CELLS = Ractor.make_shareable([0, 1, 2, 3, 4, 5, nil, nil, 6, 7, 8, 9, 10, 11, nil, nil, 12, 13, 14, 15, 16, 17])
     CHANNELS = 9
-    OPERATORS_A_CHANNEL = 3
+    OPERATORS_PER_CHANNEL = 3
 
     # A channel's registers, each followed by its number, nought to eight.
     LOW_PITCH = 0xa0
@@ -229,8 +229,8 @@ module Wolf3D
 
     def write_operator(register, value)
       cell = CELLS[register & 0x1f] or return
-      channel = @channels[cell / (OPERATORS_A_CHANNEL * 2) * OPERATORS_A_CHANNEL + (cell % OPERATORS_A_CHANNEL)]
-      operator = cell % (OPERATORS_A_CHANNEL * 2) < OPERATORS_A_CHANNEL ? channel.modulator : channel.carrier
+      channel = @channels[cell / (OPERATORS_PER_CHANNEL * 2) * OPERATORS_PER_CHANNEL + (cell % OPERATORS_PER_CHANNEL)]
+      operator = cell % (OPERATORS_PER_CHANNEL * 2) < OPERATORS_PER_CHANNEL ? channel.modulator : channel.carrier
       case register & 0xe0
       when Opl2::CHAR_REGISTER then operator.char = value
       when Opl2::SCALE_REGISTER then operator.scale = value

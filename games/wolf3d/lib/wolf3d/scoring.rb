@@ -31,7 +31,7 @@ module Wolf3D
       @next = EVERY
       lasting.keep @next
       @paying = 0
-      @b.func(:pay_points) { pay_them }
+      @b.func(:pay_points) { pay_out }
     end
 
     # +points+ TO THE SCORE. A routine, because three places pay and it is the same few lines.
@@ -45,7 +45,7 @@ module Wolf3D
 
     private
 
-    def pay_them
+    def pay_out
       @player.score += @paying
       @b.repeat(MOST_AT_ONCE, stop_when: @player.score < @next) do
         @next += EVERY

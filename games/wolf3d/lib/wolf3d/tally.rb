@@ -52,9 +52,9 @@ module Wolf3D
     INK = 15
 
     # PERCENT100AMT and PAR_AMOUNT, and what a floor with no percentages hands over instead.
-    FOR_A_HUNDRED_PER_CENT = 10_000
+    PERCENT100_AMOUNT = 10_000
     PAR_AMOUNT = 500
-    FOR_A_SECRET_FLOOR = 15_000
+    SECRET_FLOOR_AMOUNT = 15_000
 
     # A MAP NUMBERED FROM THIS ONE ON HAS NO PERCENTAGES: the test is `mapon < 8` in the original,
     # counting from nought within an episode.
@@ -214,7 +214,7 @@ module Wolf3D
       @shown_time_left = 0
       RATIOS.each_key { |name| @shown[name] = 0 }
       if @no_percentages[@floor] == 1
-        @bonus = FOR_A_SECRET_FLOOR
+        @bonus = SECRET_FLOOR_AMOUNT
         @time_left = 0
         finish_count
       else
@@ -234,7 +234,7 @@ module Wolf3D
       @found.each do |name, (found, total)|
         @ratios[name] = 0
         @ratios[name] = found * 100 / total if total > 0
-        @bonus += FOR_A_HUNDRED_PER_CENT if @ratios[name] >= 100
+        @bonus += PERCENT100_AMOUNT if @ratios[name] >= 100
       end
       @records.record(@floor_number[@floor] - 1, kill: @ratios[:kill], secret: @ratios[:secret], treasure: @ratios[:treasure])
     end
@@ -283,7 +283,7 @@ module Wolf3D
       @shown[name] += RATIO_STEP
       if @shown[name] >= @ratios[name]
         @shown[name] = @ratios[name]
-        @shown_bonus += FOR_A_HUNDRED_PER_CENT if @ratios[name] >= 100
+        @shown_bonus += PERCENT100_AMOUNT if @ratios[name] >= 100
         @stage += 1
         play_final_ratio_sound(@ratios[name])
         @row_pause = ROW_PAUSE_FRAMES

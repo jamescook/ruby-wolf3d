@@ -13,7 +13,7 @@ module Wolf3D
     game_variables pulled: :lift_pulled, lift_secret: :lift_secret, lift_wait: :lift_wait
     # How tough the player chose to be, which the guards and the shots read (#declare).
     game_variables difficulty: :difficulty
-    # What this floor has to find, for the tally (#declare_what_there_is_to_find).
+    # What this floor has to find, for the tally (#declare_floor_totals).
     game_variables kill_total: :kill_total, secret_total: :secret_total, treasure_total: :treasure_total
 
     # WORKING ROOM, every name below: set, read and finished with inside one step of one frame. Each
@@ -34,15 +34,15 @@ module Wolf3D
     # A doorway along the ray (#meet_door): which door, the distance to its panel, whether the
     # ray reached the panel inside the doorway, and how far the panel has slid.
     game_variables :door, :mid, :edge, :slid, saved: false
-    # A push wall along the ray or under a foot (#meet_pushwall, #sort_out_foot): which one,
+    # A push wall along the ray or under a foot (#meet_pushwall, #mark_foot_walkable): which one,
     # and the cell it stands in now.
     game_variables :push, :pcell, saved: false
     # The player's move (#walk, #take_step, #free?): the step, where it would land, the cell
     # there and what the map holds in it, whether it can be stood on, and the cell the player is in.
     game_variables :stepx, :stepy, :nx, :ny, :spot, :foot, :can, :here, saved: false
-    # The use button (#open_door, #use_what_moves, #pull_lever, #shove_wall): the cell in
+    # The use button (#open_door, #use_door_or_pushwall, #pull_lever, #shove_wall): the cell in
     # front, the key a door wants, how much of the facing is east-west against north-south, and
-    # the door or push wall in hand. +slot+ also serves #sort_out_foot.
+    # the door or push wall in hand. +slot+ also serves #mark_foot_walkable.
     game_variables :ahead, :want, :across, :along, :slot, saved: false
     # Each frame's moving walls and doors (#move_walls, #declare_door_movement): the count one
     # is on, the cells a push wall has gone, and how far open a door is.
@@ -354,7 +354,7 @@ module Wolf3D
       end
       shut_every_door
       put_secret_walls_back
-      @pickups&.put_them_all_back
+      @pickups&.restore_pieces
       @guard_pool&.refill(slot: @slot, kill_total: @kill_total, kills: @player.kills)
       @mind&.thrown&.clear
       @cam&.start_again
@@ -576,9 +576,9 @@ module Wolf3D
     end
 
     def draw_game
-      return draw_it_all unless @dying
+      return draw_frame unless @dying
 
-      draw_it_all if @dying.world_shown
+      draw_frame if @dying.world_shown
       @dying.draw
       # ...and, once that has finished, whether there is another go in you — and if there is not,
       # the words over the red it left.
@@ -588,7 +588,7 @@ module Wolf3D
     # The world, and over it the words of a won episode if there are any. They go here rather
     # than beside the death's because a victory is drawn over the LAST PICTURE OF THE GAME
     # rather than over a red screen, so it has to come after everything that paints one.
-    def draw_it_all
+    def draw_frame
       draw_world
       @victory&.update
     end
@@ -759,7 +759,7 @@ module Wolf3D
       declare_rooms
       declare_guards
       declare_pickups
-      declare_what_there_is_to_find
+      declare_floor_totals
       # ...which is what the screen at the bottom of a lift reads.
       declare_tally if lifts?
       # ...and the other picture written in the big lettering, which a boss falling sets off.
@@ -1107,7 +1107,7 @@ module Wolf3D
     # A SAVED GAME KEEPS THEM, and loading one does not count them again: every one of those adds
     # in the original sits behind `if (!loadedgame)`. They start at the first floor's, because at
     # power-on the game simply begins there with nothing having set it up.
-    def declare_what_there_is_to_find
+    def declare_floor_totals
       first = @floors.first_floor
       tables = @this_floor.tables
       @kill_total = tables.fetch_floor_value(:kills, 0) do
@@ -1427,9 +1427,9 @@ module Wolf3D
       # skipped for one — and skipped rather than added to, so a lever's number can never be read
       # as a door's or a push wall's. Only on a floor that has a lift; see the walk.
       if lifts?
-        sort_out_foot if @this_floor.no_lever?(@foot)
+        mark_foot_walkable if @this_floor.no_lever?(@foot)
       else
-        sort_out_foot
+        mark_foot_walkable
       end
       # ...and a barrel in the way stops you on open floor, which nothing else here does.
       @this_floor.when_blocked(@spot) { @can = 0 }
@@ -1442,8 +1442,8 @@ module Wolf3D
 
     # A doorway you can fit through, or a cell a push wall has left. Everything else under a foot
     # is either plain floor, which is settled above, or something solid, which needs no test.
-    def sort_out_foot
-      @this_floor.sort_out(@foot, pushwall: lambda {
+    def mark_foot_walkable
+      @this_floor.dispatch_cell(@foot, pushwall: lambda {
         # A cell a push wall could reach is floor unless the wall is standing in it now.
         @slot = @this_floor.pushwall_in(@foot)
         @pcell = pushwall_cell(@slot)
@@ -1474,17 +1474,17 @@ module Wolf3D
           if @this_floor.lever?(@foot)
             pull_lever
           else
-            use_what_moves
+            use_door_or_pushwall
           end
         else
-          use_what_moves
+          use_door_or_pushwall
         end
       end
     end
 
     # The button meeting a wall that slides away, or a door.
-    def use_what_moves
-      @this_floor.sort_out(@foot, pushwall: -> { shove_wall }, door: lambda {
+    def use_door_or_pushwall
+      @this_floor.dispatch_cell(@foot, pushwall: -> { shove_wall }, door: lambda {
         @slot = @this_floor.door_in(@foot)
         # A locked door wants its key. Without it, nothing happens at all.
         #
@@ -1722,10 +1722,10 @@ module Wolf3D
             if @this_floor.lever?(@cell)
               meet_lever
             else
-              meet_what_moves(width)
+              meet_cell(width)
             end
           else
-            meet_what_moves(width)
+            meet_cell(width)
           end
         end
       end
@@ -1781,8 +1781,8 @@ module Wolf3D
     def lifts? = !@floors.no_floor_has?(:lifts)
 
     # The two things in a cell that are more than a wall, and the wall that is only a wall.
-    def meet_what_moves(width)
-      @this_floor.sort_out(@cell, pushwall: -> { meet_pushwall(width) }, door: -> { meet_door }, wall: lambda {
+    def meet_cell(width)
+      @this_floor.dispatch_cell(@cell, pushwall: -> { meet_pushwall(width) }, door: -> { meet_door }, wall: lambda {
         @hit = 1
         @wall = @cell - 1 + @side
         @isdoor = 0

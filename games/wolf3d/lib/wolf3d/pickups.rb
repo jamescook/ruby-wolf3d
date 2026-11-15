@@ -23,10 +23,10 @@ module Wolf3D
   # Billboards#look_at_piece) rather than owning it. A floor drawn by nobody still has things to
   # pick up, which is what the tests of the doors and their keys rely on.
   class Pickups
-    # What lies under your feet (#what_am_i_standing_on): the cell, the piece's number on this floor,
+    # What lies under your feet (#find_piece_underfoot): the cell, the piece's number on this floor,
     # and its place in every floor's tables.
     game_variables :here, :piece, :slot, saved: false
-    # What it gives (#take_it): which kind, how much, and whether you took it.
+    # What it gives (#take_piece): which kind, how much, and whether you took it.
     game_variables :kind, :amount, :took, saved: false
 
     # THE KINDS, as numbers a table can hold. Everything about a pickup that the game reads as it
@@ -126,7 +126,7 @@ module Wolf3D
     # ...and everything back on the floor, for a floor being started again. The clips guards
     # dropped need nothing said about them here: each is a field of the guard who left it, and
     # putting the guards back puts it back with him.
-    def put_them_all_back
+    def restore_pieces
       @b.repeat(most_pieces) { |piece| @taken[piece] = 0 }
     end
 
@@ -194,13 +194,13 @@ module Wolf3D
     # what lies on the cell under the player's feet rather than every thing on the floor being
     # asked where it is — a real floor holds a few hundred pieces, and walking that list every
     # frame to find the one you are standing on would be most of what the game does.
-    def what_am_i_standing_on
+    def find_piece_underfoot
       @here = @this_floor.map_index(@player.x.to_i, @player.y.to_i)
       @piece = @lying_at[@here]
       if @piece > 0
         # Counted from one in the table so that nought can mean an empty cell.
         @piece -= 1
-        take_it if still_there(@piece)
+        take_piece if still_there(@piece)
       end
       @b.call :search_fallen if @pool
     end
@@ -242,7 +242,7 @@ module Wolf3D
 
       declare_scratch
 
-      b.func(:pick_things_up) { what_am_i_standing_on }
+      b.func(:pick_things_up) { find_piece_underfoot }
       declare_fallen_walk
     end
 
@@ -270,7 +270,7 @@ module Wolf3D
     def declare_fallen_walk
       return unless @pool
 
-      @pool.func(:take_what_he_left) { |guard| take_what_he_left(guard) }
+      @pool.func(:take_guard_drop) { |guard| take_guard_drop(guard) }
       @b.func(:search_fallen) { take_guard_item }
     end
 
@@ -290,7 +290,7 @@ module Wolf3D
     # WHAT THE PIECE UNDER YOUR FEET GIVES, one arm per kind. Each arm decides for itself whether
     # you can hold what it offers, and only an arm that gave something says so — that is what
     # leaves a first aid box on the floor of a player who does not need it yet.
-    def take_it
+    def take_piece
       @slot = @this_floor.piece(@piece)
       @kind = @gives_kind[@slot]
       @amount = @gives_amount[@slot]
@@ -375,13 +375,13 @@ module Wolf3D
       # on a cartridge holding more than one floor means this floor's slice of the map, not the
       # first floor's. Compare them as different numbers and a clip is never found.
       @pool.each do |guard|
-        @b.call :take_what_he_left if still_dropped(guard) && guard_cell(guard) == @here
+        @b.call :take_guard_drop if still_dropped(guard) && guard_cell(guard) == @here
       end
     end
 
     # HALF A CLIP, OR A MACHINE GUN AND SIX ROUNDS, and which is what he was carrying. A cartridge
     # with no SS on any floor emits only the first arm and pays nothing for the second.
-    def take_what_he_left(guard)
+    def take_guard_drop(guard)
       @took = 0
       unless (@weapons && drops_machine_gun?) || drops_gold_key?
         give_ammunition(DROPPED_ROUNDS)

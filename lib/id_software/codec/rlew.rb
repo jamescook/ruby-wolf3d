@@ -8,7 +8,7 @@ module IdSoftware
     # the codec, not to every call.
     class RLEW
       # A run costs three words, so four is the first length that pays for itself.
-      WORTH_A_RUN = 4
+      SHORTEST_RUN = 4
 
       attr_reader :tag
 
@@ -43,7 +43,7 @@ module IdSoftware
         while i < words.length
           run = run_length(words, i)
           # A word equal to the tag has no choice: written plainly it reads back as a run.
-          if run >= WORTH_A_RUN || words[i] == @tag
+          if run >= SHORTEST_RUN || words[i] == @tag
             out << @tag << run << words[i]
             i += run
           else

@@ -74,10 +74,10 @@ module Wolf3D
     NO_OPERATOR = OPERATORS
     CELL_OPERATORS = (0...32).map do |cell|
       at = Opl2Track::CELLS[cell] or next NO_OPERATOR
-      group = at / (Opl2Track::OPERATORS_A_CHANNEL * 2)
-      within = at % (Opl2Track::OPERATORS_A_CHANNEL * 2)
-      channel = (group * Opl2Track::OPERATORS_A_CHANNEL) + (within % Opl2Track::OPERATORS_A_CHANNEL)
-      (channel * 2) + (within / Opl2Track::OPERATORS_A_CHANNEL)
+      group = at / (Opl2Track::OPERATORS_PER_CHANNEL * 2)
+      within = at % (Opl2Track::OPERATORS_PER_CHANNEL * 2)
+      channel = (group * Opl2Track::OPERATORS_PER_CHANNEL) + (within % Opl2Track::OPERATORS_PER_CHANNEL)
+      (channel * 2) + (within / Opl2Track::OPERATORS_PER_CHANNEL)
     end.freeze
 
     # Opl2Track::VIBRATO_SHAPE lifted above nought for a table of bytes, and how far.

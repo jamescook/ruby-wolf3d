@@ -25,7 +25,7 @@ module Wolf3D
     game_variables :stage, :holding, :showing_words, :count, :blink, saved: false
     # The boss who fell: his slot in the pool and where he lies.
     game_variables :boss, :boss_x, :boss_y, saved: false
-    # #face_killer_from_spot and #set_down_in_front_of_him (A_StartDeathCam's dx, dy, fangle and
+    # #face_killer_from_spot and #place_camera_in_front (A_StartDeathCam's dx, dy, fangle and
     # dist): the line to him, then the heading along it; the best heading so far and the one being
     # tried; how far in front of him the view is set down, and whether that spot is clear of walls.
     game_variables :dx, :dy, :best, :this, :angle, :far, :done, saved: false
@@ -51,11 +51,11 @@ module Wolf3D
     # HOW LONG IT HOLDS, in passes. The original waits 100 of its units with the body lying there, and
     # up to 300 for the words, which a press cuts short. These run by the pass like the rest of the
     # world, so where the world runs slow they do too.
-    HOLD = 100 * Enemy::SIXTHS / Enemy::SIXTHS_A_PASS
-    WORDS_FOR = 300 * Enemy::SIXTHS / Enemy::SIXTHS_A_PASS
+    HOLD = 100 * Enemy::SIXTHS / Enemy::SIXTHS_PER_PASS
+    WORDS_FOR = 300 * Enemy::SIXTHS / Enemy::SIXTHS_PER_PASS
 
     # THE BANNER FLASHES on 32 units of the clock and off for 32 (GetTimeCount()&32, wl_draw.cpp).
-    BANNER_FOR = 32 * Enemy::SIXTHS / Enemy::SIXTHS_A_PASS
+    BANNER_FOR = 32 * Enemy::SIXTHS / Enemy::SIXTHS_PER_PASS
 
     # HOW FAR FROM THE BODY IT SETS YOU DOWN, and how far back each try after that (0x14000 and
     # 0x1000), and how wide a thing it wants to be clear of walls (the player's own box, PLAYERSIZE).
@@ -97,7 +97,7 @@ module Wolf3D
     end
 
     # A BOSS HAS FINISHED FALLING. +guard+ is who.
-    def he_is_down(guard)
+    def hold_on_boss(guard)
       if @stage == NOT_RUNNING
         @boss = guard.index
         @boss_x = guard.x
@@ -204,7 +204,7 @@ module Wolf3D
     # BACK TO WHERE YOU STOOD, FACING HIM, and then as near as it will go. Then he falls again.
     def line_up
       face_killer_from_spot
-      set_down_in_front_of_him
+      place_camera_in_front
       @showing_words = 0
       @holding = 0
       @stage = REPLAY
@@ -228,7 +228,7 @@ module Wolf3D
       @player.angle = @angle
     end
 
-    def set_down_in_front_of_him
+    def place_camera_in_front
       @dx = @sines[(@angle + FirstPerson::QUARTER) % FirstPerson::TURN]
       @dy = @sines[@angle]
       @far = FIRST_TRY

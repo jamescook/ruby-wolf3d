@@ -126,7 +126,7 @@ module Wolf3D
     #
     # A caller that only wants doors, which is the commonest, tests for a door first: nearly every
     # number is neither, and then it pays the one comparison.
-    def sort_out(cell, door: nil, pushwall: nil, wall: nil)
+    def dispatch_cell(cell, door: nil, pushwall: nil, wall: nil)
       if pushwall.nil? && wall.nil?
         door.call if cell >= DOOR && cell < PUSH
         return

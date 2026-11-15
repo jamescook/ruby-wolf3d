@@ -25,7 +25,7 @@ end
 class TestWhichEpisodes < Minitest::Test
   include Wolf3DTest
 
-  def asking(**dials) = Wolf3D.which_floors(**dials)
+  def asking(**dials) = Wolf3D.pick_floors(**dials)
 
   # THE COMMAND LINE STILL SPEAKS IN WOLF3D_*, and those become the build's settings — only the
   # ones actually set, so a dial left empty takes the game's own default.

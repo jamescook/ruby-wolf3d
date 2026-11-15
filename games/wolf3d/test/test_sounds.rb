@@ -83,7 +83,7 @@ class TestSounds < Minitest::Test
                              chunks: Chunks.new(Sounds::PISTOL + 1)) { |f| f == 4 ? [:b] : [] }
 
     assert_includes heard, name_of(Sounds::PISTOL), "the pistol is in every copy"
-    assert_empty heard - [name_of(Sounds::PISTOL), name_of(Sounds::NOTICES_YOU)],
+    assert_empty heard - [name_of(Sounds::PISTOL), name_of(Sounds::HALT)],
                  "and nothing this copy does not hold"
   end
 
@@ -91,7 +91,7 @@ class TestSounds < Minitest::Test
 
   # "Halt!" is the one sound that tells you something you could not otherwise know.
   def test_a_guard_who_notices_you_shouts
-    assert_includes heard_during(200, guards: [[11, 8, :west]]) { [] }, name_of(Sounds::NOTICES_YOU)
+    assert_includes heard_during(200, guards: [[11, 8, :west]]) { [] }, name_of(Sounds::HALT)
   end
 
   def test_a_guard_who_fires_is_heard
@@ -151,7 +151,7 @@ class TestSounds < Minitest::Test
     heard = (2..30).step(4).flat_map { |n| boss_run(n).active_samples }.uniq
 
     assert_includes heard, name_of(25)
-    refute_includes heard, name_of(Sounds::NOTICES_YOU)
+    refute_includes heard, name_of(Sounds::HALT)
   end
 
   def test_a_mutant_sees_you_in_silence

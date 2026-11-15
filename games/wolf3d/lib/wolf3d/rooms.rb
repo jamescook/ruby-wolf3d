@@ -107,7 +107,7 @@ module Wolf3D
       if @player_room != @worked_out_for || @changed == 1
         @worked_out_for = @player_room
         @changed = 0
-        @b.call(:which_rooms_are_open)
+        @b.call(:fill_open_rooms)
       end
     end
 
@@ -258,7 +258,7 @@ module Wolf3D
     # competes with for the quick memory is :remember_standing_thing, which runs once for every
     # guard and every piece of scenery in front of the eye — hundreds of times a frame.
     def declare_fill
-      @b.func(:which_rooms_are_open) { fill }
+      @b.func(:fill_open_rooms) { fill }
     end
 
     def fill

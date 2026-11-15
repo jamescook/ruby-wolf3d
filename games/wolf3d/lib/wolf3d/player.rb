@@ -59,7 +59,7 @@ module Wolf3D
         # whole game starts again.
         #
         # How much there was to find is counted with the things lying on the floor — see
-        # FirstPerson#declare_what_there_is_to_find.
+        # FirstPerson#declare_floor_totals.
         kills: 0, secrets: 0,
         treasures: 0,
         # A NOISE THE PLAYER MADE. A gun going off is one, and so is a man crying out when you hit

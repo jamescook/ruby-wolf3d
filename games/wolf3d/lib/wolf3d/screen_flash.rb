@@ -31,14 +31,14 @@ module Wolf3D
     # The original's colour for each is out of 64 a channel: (64, 0, 0) and (64, 62, 0).
     GOLD = [31, 30, 0].freeze
 
-    # EVERYTHING COUNTS IN SIXTHS OF THE ORIGINAL'S UNIT and comes down by Enemy::SIXTHS_A_PASS, the
+    # EVERYTHING COUNTS IN SIXTHS OF THE ORIGINAL'S UNIT and comes down by Enemy::SIXTHS_PER_PASS, the
     # clock every enemy is on too.
     SIXTHS = Enemy::SIXTHS
-    PER_PASS = Enemy::SIXTHS_A_PASS
+    PER_PASS = Enemy::SIXTHS_PER_PASS
 
     BONUS_COUNT = 18 * SIXTHS
-    A_RED = 10 * SIXTHS
-    A_GOLD = 6 * SIXTHS
+    COUNT_PER_RED = 10 * SIXTHS
+    COUNT_PER_GOLD = 6 * SIXTHS
 
     def initialize(build:)
       @b = build
@@ -91,13 +91,13 @@ module Wolf3D
       @red = 0
       @gold = 0
       if @damage > 0
-        @red = (@damage / A_RED) + 1
+        @red = (@damage / COUNT_PER_RED) + 1
         @red.clamp! 0, REDS.length
         @damage -= PER_PASS
         @damage = 0 if @damage < 0
       end
       if @bonus > 0
-        @gold = (@bonus / A_GOLD) + 1
+        @gold = (@bonus / COUNT_PER_GOLD) + 1
         @gold.clamp! 0, GOLDS.length
         @bonus -= PER_PASS
         @bonus = 0 if @bonus < 0

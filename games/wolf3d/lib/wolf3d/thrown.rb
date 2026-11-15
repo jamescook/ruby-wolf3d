@@ -20,10 +20,10 @@ module Wolf3D
   # root, by the long side plus two fifths of the short one, which is out by a few parts in a hundred
   # at worst, and the speed of a rocket can stand that.
   class Thrown
-    # Throwing one (#throw_from, #throw_it, #pick_way): what is thrown and from where, the line
+    # Throwing one (#throw_from, #aim_throw, #pick_way): what is thrown and from where, the line
     # to the player, its long and short sides, what scales that line to the thrown thing's speed,
     # and which of the eight ways it heads.
-    game_variables :what, :fromx, :fromy, :dx, :dy, :long, :short, :scale, :way, saved: false
+    game_variables :shot_kind, :fromx, :fromy, :dx, :dy, :long, :short, :scale, :way, saved: false
     # One thing's pass (#move, #fly, #age): the row of the table it is on, and whether it is gone
     # or has burst, so nothing more happens to it this pass.
     game_variables :row, :gone, saved: false
@@ -77,9 +77,9 @@ module Wolf3D
     STARTS = Ractor.make_shareable([[:needle1, 0x2000], [:rocket, 0x2000], [:fire1, 0x1200]])
 
     # A pass of this game is one of the original's units, as it is for every enemy. Everything here
-    # counts sixths of one and comes down by Enemy::SIXTHS_A_PASS.
+    # counts sixths of one and comes down by Enemy::SIXTHS_PER_PASS.
     SIXTHS = Enemy::SIXTHS
-    PER_PASS = Enemy::SIXTHS_A_PASS
+    PER_PASS = Enemy::SIXTHS_PER_PASS
     def self.speed_of(raw) = raw * PER_PASS / SIXTHS / Enemy::CELL.to_f
 
     # HOW NEAR COUNTS: a box of an eighth of a cell each way for walls (PROJSIZE), and three quarters
@@ -128,7 +128,7 @@ module Wolf3D
 
     # ONE IS THROWN FROM WHERE +thrower+ STANDS AT THE PLAYER. +what+ is its number in Enemy::THROWN.
     def throw_from(thrower, what)
-      @what = what
+      @shot_kind = what
       @fromx = thrower.x
       @fromy = thrower.y
       @b.call :throw_at_player
@@ -152,7 +152,7 @@ module Wolf3D
       @pace_of = b.table :thrown_pace, STARTS.map { |(_, raw)| self.class.speed_of(raw) }
       @octant = b.table :thrown_octant, OCTANTS, width: :byte
       declare_scratch
-      b.func(:throw_at_player) { throw_it }
+      b.func(:throw_at_player) { aim_throw }
       @pool.func(:thrown_thing_flies) { |shot| fly(shot) }
       @pool.func(:thrown_thing_ages) { |shot| age(shot) }
       b.func(:thrown_things_move) { @pool.each { |shot| move(shot) } }
@@ -160,7 +160,7 @@ module Wolf3D
 
     def declare_scratch
       b = @b
-      @what = 0
+      @shot_kind = 0
       @fromx = 0.0
       @fromy = 0.0
       @dx = 0.0
@@ -175,7 +175,7 @@ module Wolf3D
     end
 
     # THE LINE TO THE PLAYER, TURNED INTO A STEP. See the top of the file for why there is no root.
-    def throw_it
+    def aim_throw
       @dx = @player.x - @fromx
       @dy = @player.y - @fromy
       @long = @dx.abs
@@ -185,9 +185,9 @@ module Wolf3D
         @long = @short
         @short = @scale
       end
-      @scale = @pace_of[@what] / (@long + (@short * 0.4))
+      @scale = @pace_of[@shot_kind] / (@long + (@short * 0.4))
       pick_way
-      @row = @first[@what]
+      @row = @first[@shot_kind]
       @pool.spawn x: @fromx, y: @fromy, dx: @dx * @scale, dy: @dy * @scale, row: @row,
                   ticks: @ticks_of[@row], dir: @way
     end

@@ -38,7 +38,7 @@ module Wolf3D
     # The attack under way: the stage that comes after this one, and whether the weapon acted on
     # this pass (#acted).
     game_variables :next, :acted, saved: false
-    # #which_picture and #draw_strips: the frame of the twenty, then where its columns begin
+    # #pick_picture and #draw_strips: the frame of the twenty, then where its columns begin
     # in the row of all of them; its first column holding anything, how many columns hold
     # anything, and the column being drawn.
     game_variables :shape, :column, :wide, :at, saved: false
@@ -228,7 +228,7 @@ module Wolf3D
       # alternative is a rule that only holds while nobody moves the numbers.
       b.func(:draw_gun) do
         b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
-          which_picture
+          pick_picture
           draw_strips
         end
       end
@@ -236,7 +236,7 @@ module Wolf3D
 
     # WHICH OF THE TWENTY PICTURES: the weapon's own five, and then at rest or one of the four
     # it attacks with.
-    def which_picture
+    def pick_picture
       @shape = @in_hand * WeaponAtlas::FRAMES
       @shape += @stage + 1 if @stage >= 0
     end
@@ -265,7 +265,7 @@ module Wolf3D
     # player in the middle of a shot is in a different state, and neither button reaches it.
     # That is why leaning on the trigger of a chain gun locks you into the chain gun.
     def standing_ready
-      put_back_what_you_chose
+      restore_chosen_weapon
       change_weapon
       start_attack
     end
@@ -274,7 +274,7 @@ module Wolf3D
     # clip puts a round back the gun you chose comes back on its own. Asked of the knife first,
     # which is false on nearly every pass of the game — so a player holding a gun pays one
     # comparison for it.
-    def put_back_what_you_chose
+    def restore_chosen_weapon
       @in_hand = @chosen if @in_hand == KNIFE && @chosen != KNIFE && @player.ammo > 0
     end
 

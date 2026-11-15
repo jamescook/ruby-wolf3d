@@ -281,7 +281,7 @@ class TestFloors < Minitest::Test
     worth = Wolf3D::Scenery::BONUSES.fetch(CROSS).last
 
     assert_equal 1, run[:floor], "on the second floor"
-    assert_equal worth + Wolf3D::Tally::FOR_A_HUNDRED_PER_CENT + WHOLE_PAR, run[:score],
+    assert_equal worth + Wolf3D::Tally::PERCENT100_AMOUNT + WHOLE_PAR, run[:score],
                  "the cross counted, and as the floor's only treasure it was a hundred per cent of them"
     assert_equal 0, run[:treasures], "while the count of this floor's treasures starts again"
   end

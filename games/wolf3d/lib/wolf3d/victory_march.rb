@@ -37,14 +37,14 @@ module Wolf3D
     LAST_POSE = POSES.length - 1
 
     # HOW FAST, in the original's units a tic, and turned into cells a pass (BJRUNSPEED, BJJUMPSPEED).
-    TICS_A_PASS = Enemy::SIXTHS_A_PASS.to_f / Enemy::SIXTHS
-    RUN_STEP = 2048 / Enemy::CELL.to_f * TICS_A_PASS
-    JUMP_STEP = 680 / Enemy::CELL.to_f * TICS_A_PASS
+    TICS_PER_PASS = Enemy::SIXTHS_PER_PASS.to_f / Enemy::SIXTHS
+    RUN_STEP = 2048 / Enemy::CELL.to_f * TICS_PER_PASS
+    JUMP_STEP = 680 / Enemy::CELL.to_f * TICS_PER_PASS
     # ...and the camera backing away (VictorySpin): 4096 a tic, as far as five cells and a bit.
-    CAMERA_STEP = 4096 / Enemy::CELL.to_f * TICS_A_PASS
+    CAMERA_STEP = 4096 / Enemy::CELL.to_f * TICS_PER_PASS
     CAMERA_TRAVEL = 5 + (0x3000 / Enemy::CELL.to_f)
     # The original turns three of its 360 degrees a tic.
-    TURN_STEP = [(FirstPerson::TURN * 3 * Enemy::SIXTHS_A_PASS) / (360 * Enemy::SIXTHS), 1].max
+    TURN_STEP = [(FirstPerson::TURN * 3 * Enemy::SIXTHS_PER_PASS) / (360 * Enemy::SIXTHS), 1].max
 
     # He starts in the cell south of you, and the first thing T_BJRun does is arrive there, so six
     # tiles to run is five cells.
@@ -121,7 +121,7 @@ module Wolf3D
       if @running == 1
         swing_camera
         back_camera_away
-        move_him
+        move_bj
         count_down_pose
         @picture = @pose_picture[@pose]
       end
@@ -144,7 +144,7 @@ module Wolf3D
       end
     end
 
-    def move_him
+    def move_bj
       if @pose_moves[@pose] == 1
         if @pose >= FIRST_JUMP
           @y -= JUMP_STEP
@@ -166,7 +166,7 @@ module Wolf3D
     end
 
     def count_down_pose
-      @ticks -= Enemy::SIXTHS_A_PASS
+      @ticks -= Enemy::SIXTHS_PER_PASS
       next_pose if @ticks <= 0
     end
 

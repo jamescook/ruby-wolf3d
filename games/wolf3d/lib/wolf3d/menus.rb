@@ -236,7 +236,7 @@ module Wolf3D
                LOADING => :load_game, SAVING => :save_game, OVERWRITING => :confirm_overwrite,
                SCORES => :high_scores, NAMING => :name_entry }
       list[EPISODES] = :episode_menu if offers_episodes?
-      list.merge!(WINNING => :you_win, ARTICLE => :end_article) if episodes_can_end?
+      list.merge!(WINNING => :won_screen, ARTICLE => :end_article) if episodes_can_end?
       list
     end
 
@@ -456,7 +456,7 @@ module Wolf3D
         @b.blit :menu_menu_heading, even((ACROSS - @art.width(:menu_heading)) / 2), 0
         draw_window_frame(at, y, MENU_ROWS)
         picked = draw_rows(:main, at, y) do |m|
-          m.item(NEW_GAME, showing: @in_game) { new_game_or_end_it }
+          m.item(NEW_GAME, showing: @in_game) { start_or_end_game }
           m.item(LOAD_GAME) { leaving_for LOADING }
           m.item(SAVE_GAME, enabled: @in_game) { leaving_for SAVING }
           m.item(SOUND, showing: @sound_setting) { cycle_sound_setting }
@@ -470,7 +470,7 @@ module Wolf3D
 
     # ONE ROW, TWO MEANINGS, which is the row the pause menu turns over. Outside a game it
     # starts one; inside a game it ends the one you are in and leaves you at the title.
-    def new_game_or_end_it
+    def start_or_end_game
       if @in_game == 1
         @in_game = 0
         leaving_for TITLE
@@ -633,7 +633,7 @@ module Wolf3D
                                     source: @source)
       # A cartridge built to boot here has won nothing, so the sums are done for it.
       @episode_end.add_up_episode if @starting_on == WINNING
-      @b.scene(:you_win) do
+      @b.scene(:won_screen) do
         @episode_end.draw_summary
         leave_summary if @b.pressed(:any)
         arriving
