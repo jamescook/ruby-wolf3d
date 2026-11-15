@@ -58,11 +58,10 @@ class TestOpl2Score < Minitest::Test
   end
 end
 
-# THE SAME TRACK ON THE SUPER NINTENDO, in a class of its own that does not include Wolf3DTest, so it
-# runs in the main Ractor rather than in the pool: the Super Nintendo emulator loads its core through
-# Fiddle, which Ruby allows only in the main Ractor. When VBlank's emulator can run in a worker, as
-# the Advance's does, this goes back beside the tests above.
+# THE SAME TRACK ON THE SUPER NINTENDO.
 class TestOpl2ScoreOnSuperNintendo < Minitest::Test
+  include Wolf3DTest
+
   WRITES = Wolf3D::Fixture::Release::MUSIC_WRITES
 
   # The track played on a Super Nintendo cartridge of its own, each instrument a short recording of
