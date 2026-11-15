@@ -2,30 +2,63 @@
 
 module Wolf3D
   class Pilot
-    # A FLOOR'S OWN OPENING, for a floor where the general play dies the same way every time. A plan
-    # is a list of holds, each a spot to stand on facing a way men must come, taken in order before
-    # the floor is played as usual. At a hold it shoots whoever comes into sight where it stands,
-    # and with nobody in sight fires a round now and then, which every man in a room joined to this
-    # one hears (wl_act2.cpp, MadeNoise) and comes to. A hold behind a door opens the door first and
-    # backs off to its spot, so the men come through it one at a time. A hold is over when nobody
-    # has come for QUIET_PASSES.
+    # PLACES ON A FLOOR WITH A PLAN OF THEIR OWN, for the hardest setting, where the general play dies
+    # the same way at the same spot every time. A place is a hold: a spot to stand on facing the way
+    # men must come. One with no +near+ is part of the floor's opening, taken in order as the floor
+    # starts; one with +near+ waits until the way is about to step within NEAR_CELLS of that cell, and
+    # is taken then, before the step. Everywhere else the floor is played the general way.
+    #
+    # At a hold it shoots whoever comes into sight where it stands, and with nobody in sight fires a
+    # round now and then (Gunfight#wake_shot), which every man in a room joined to this one hears
+    # (wl_state.cpp, SightPlayer) and comes to. A hold behind a door opens the door first and backs
+    # off to its spot facing it, so the men come through it one at a time, at range: fish in a
+    # barrel.
+    #
+    # A HOLD ON A ROOM LASTS UNTIL THE ROOM IS EMPTY. +room+ is any cell of a room, by the map's own
+    # room numbers (Level#area), and the hold is over only when every man who stood in that room as
+    # it began is dead, or after MOST_PASSES. A room has several doors and the way can come at it
+    # through any of them, so a room is listed once per door, each with its own spot, and the first
+    # door reached takes the room: the others are dropped. A hold with no room is over when nobody
+    # has come for QUIET_PASSES. Ending a room's hold on a quiet spell was how a life walked into a
+    # doorway with the room's men still behind it.
     #
     # Plans are by the floor's name in GAMEMAPS, so a floor of another copy gets none.
     class FloorPlan
-      Hold = Data.define(:spot, :faces, :door)
+      Hold = Data.define(:spot, :faces, :door, :near, :room) do
+        def initialize(spot:, faces:, door: nil, near: nil, room: nil) = super
+      end
 
-      # THE SHAREWARE'S FOURTH FLOOR (Wolf1 Map4). The way runs from the start room east into the big
-      # room, past a pocket of three men at its south side (from 16,6 17,8 19,8), then south through
-      # door (18,9) and down the middle of a pillared hall with men behind every pillar. Played the
-      # usual way, the hall killed a full-health player with the chain gun in seconds, three and four
-      # men with a line at once. So: the pocket is drawn into the start room's doorway (7,3) and shot
-      # from the far end of the start room, at range; then the hall door is opened from the north
-      # and held from three cells back, the hall's men shot as they come through it.
+      # THE SHAREWARE'S FOURTH FLOOR (Wolf1 Map4), where every seed died with the general play. Read
+      # off the deaths of rules-only runs, 100 health, the chain gun and 99 rounds, one life:
+      #
+      # - THE OPENING. The way runs from the start room east into the big room, past a pocket of three
+      #   men at its south side (from 16,6 17,8 19,8), then south through door (18,9) and down the
+      #   middle of a pillared hall with men behind every pillar, three and four with a line at once.
+      #   So the pocket is drawn into the start room's doorway (7,3) and shot from the far end of the
+      #   start room, and then the hall door is opened from the north and held from (18,5).
+      # - THE BIG ROOM (room 5): one open space from x21 to x62, twelve men and eleven doors, the
+      #   junction at x21-37 y29-39 where most lives ended. The way comes in at its north-west door
+      #   (30,30), held from (24,30), six cells back down the hall; a detour can come in at the
+      #   west door (20,37), held from (14,37).
+      # - THE WEST END OF THE NORTH-WEST HALL (room 4), four men round a door inside the hall, (6,30),
+      #   which the way goes through and back. Held from (12,30), six cells east of it.
+      # - THE CORRIDOR (room 18), three cells wide behind door (38,48), with men along it north and
+      #   south and one a step behind the door. Held from (32,48), six cells back.
+      # - THE ROOM NORTH OF THE CORRIDOR (room 19), four men, entered at (40,40) from the corridor.
+      #   Held from (40,44), four cells back.
+      # - THE SOUTH-EAST ROOM (room 21), seven men, entered at (48,54). Held from (43,54).
       PLANS = Ractor.make_shareable(
-        { "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3], door: nil),
-                           Hold.new(spot: [18, 5], faces: [18, 9], door: [18, 9])] }
+        { "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3]),
+                           Hold.new(spot: [18, 5], faces: [18, 9], door: [18, 9]),
+                           Hold.new(spot: [12, 30], faces: [6, 30], door: [6, 30], near: [6, 30], room: [3, 30]),
+                           Hold.new(spot: [24, 30], faces: [30, 30], door: [30, 30], near: [30, 30], room: [25, 35]),
+                           Hold.new(spot: [14, 37], faces: [20, 37], door: [20, 37], near: [20, 37], room: [25, 35]),
+                           Hold.new(spot: [32, 48], faces: [38, 48], door: [38, 48], near: [38, 48], room: [40, 45]),
+                           Hold.new(spot: [40, 44], faces: [40, 40], door: [40, 40], near: [40, 40], room: [41, 35]),
+                           Hold.new(spot: [43, 54], faces: [48, 54], door: [48, 54], near: [48, 54], room: [52, 55])] }
       )
 
+      NEAR_CELLS = 1.5
       QUIET_PASSES = 300
       MOST_PASSES = 4000
       # A round every WAKE_EVERY_PASSES, given WAKE_PASSES to step to the pistol and fire.
@@ -34,28 +67,48 @@ module Wolf3D
 
       def self.for(level, sight, walker, gunfight)
         holds = PLANS[level.name]
-        holds && new(holds, sight, walker, gunfight)
+        holds && new(holds, level, sight, walker, gunfight)
       end
 
-      def initialize(holds, sight, walker, gunfight)
-        @holds = holds.dup
+      def initialize(holds, level, sight, walker, gunfight)
+        @holds = holds.reject(&:near)
+        @waiting = holds.select(&:near)
+        @level = level
         @sight = sight
         @walker = walker
         @gunfight = gunfight
         start_hold
       end
 
-      def over? = @holds.empty?
+      # Is a hold under way?
+      def active? = !@holds.empty?
+
+      # Told each cell the way is about to step into: a place waiting for that spot begins now.
+      def reach(ahead)
+        place = @waiting.find { |hold| Math.hypot(hold.near[0] - ahead[0], hold.near[1] - ahead[1]) <= NEAR_CELLS }
+        # A SPOT IN A ROOM WITH ITS OWN MEN ALIVE IS NO HOLD: its wake shots call them to its back. A
+        # life on the fourth floor held the big room's west door from (14,37) with the four men of
+        # that side room behind it, and they shot it there. Unless those men are the room held: a
+        # door inside one room, as (6,30) is, has the spot and the men in the same room.
+        return unless place
+
+        spot_room = @level.area(*place.spot)
+        return unless (place.room && spot_room == @level.area(*place.room)) || men_in_room(spot_room).empty?
+
+        @waiting.reject! { |hold| hold == place || (place.room && hold.room == place.room) }
+        @holds.unshift(place)
+        start_hold
+      end
 
       # The buttons for this pass. A man in sight is shot on the way to a hold too.
       def step(target)
         @passes += 1
-        next_hold if @passes > MOST_PASSES
-        return [] if over?
-        return @gunfight.fight(target) if target && !%i[holding backing].include?(@stage)
+        next_hold if @passes > MOST_PASSES || (@hold.room && room_cleared?)
+        return [] unless active?
+        return @gunfight.fight(target) if target && @stage == :walking
 
         case @stage
-        when :opening then open_door
+        when :opening then open_door(target)
         when :walking then walk_to(@hold.door ? beside_door : @hold.spot, arrive_as: @hold.door ? :opening : :holding)
         when :backing then back_to_spot(target)
         else hold(target)
@@ -69,11 +122,23 @@ module Wolf3D
         @stage = :walking
         @passes = 0
         @quiet_passes = 0
+        @room_men = @hold.room ? men_in_room(@level.area(*@hold.room)) : []
+      end
+
+      # The numbers of the living men standing in room +area+ now.
+      def men_in_room(area)
+        @sight.men.select { |man| @level.area(man.x.floor, man.y.floor) == area }.map(&:number)
+      end
+
+      # Is a hold on a room over: every man who was in it as the hold began dead?
+      def room_cleared?
+        living = @sight.men.map(&:number)
+        @room_men.none? { |number| living.include?(number) }
       end
 
       def next_hold
         @holds.shift
-        start_hold unless over?
+        start_hold if active?
       end
 
       # The cell on this side of the door, the side the hold's spot is on.
@@ -105,12 +170,17 @@ module Wolf3D
         target && @sight.in_aim?(target) && @sight.trigger_down? ? buttons + [:b] : buttons
       end
 
-      def open_door
-        if @sight.door_ajar?(@hold.door)
+      # A MAN IN SIGHT AS THE DOOR OPENS IS NOT FOUGHT THERE: it backs off to the spot, shooting as it
+      # goes. Standing in the doorway to shoot the man a step behind it cost 55 of a life on the
+      # fourth floor's corridor door, and his fellows took the rest before it moved.
+      def open_door(target)
+        if target || @sight.door_ajar?(@hold.door)
           @stage = :backing
           return []
         end
-        buttons = @walker.face_cell_buttons(@hold.door)
+        # Up into the door as it presses, as Ambush#open_door does. Pressing alone, a life on the
+        # fourth floor stood beside the big room's door (30,30) for two minutes and it never opened.
+        buttons = @walker.face_cell_buttons(@hold.door) + [:up]
         @sight.press_at_intervals? ? buttons + [:a] : buttons
       end
 
@@ -120,7 +190,8 @@ module Wolf3D
           return @gunfight.fight(target)
         end
         @quiet_passes += 1
-        return next_hold.then { [] } if @quiet_passes > QUIET_PASSES
+        over = @hold.room ? room_cleared? : @quiet_passes > QUIET_PASSES
+        return next_hold.then { [] } if over
 
         buttons = @walker.face_cell_buttons(@hold.faces)
         (@passes % WAKE_EVERY_PASSES) < WAKE_PASSES ? buttons + @gunfight.wake_shot : buttons

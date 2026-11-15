@@ -39,6 +39,10 @@ module Wolf3D
         map.steps = measure_steps
       end
 
+      # Steps from here to every cell, never crossing a cell +avoiding+ answers yes to. Not kept: what
+      # is to be avoided changes as men move.
+      def steps_avoiding(avoiding) = measure_steps(avoiding: avoiding)
+
       def path_to(goal)
         search_floor { |cell, _distance, came_from| return path_back(cell, came_from) if cell == goal }
         nil
@@ -156,9 +160,9 @@ module Wolf3D
       # stands for each of those, and the search for a stash asks about the same few again and again.
       def walk_map = @walk_maps[[@opened, @wall_ends, @sight.keys]] ||= WalkMap.new({}, nil, nil)
 
-      def measure_steps
+      def measure_steps(avoiding: nil)
         steps = {}
-        search_floor { |cell, distance, _came_from| steps[cell] = distance }
+        search_floor(avoiding: avoiding) { |cell, distance, _came_from| steps[cell] = distance }
         steps
       end
 

@@ -48,9 +48,10 @@ module Wolf3D
       #   fight_from_cover  out sideways to shoot, back in when hurt
       #   standoff          short of a step several men could shoot at, drawing them out (Standoff)
       #   plan              the floor's own opening (FloorPlan)
-      #   heal              badly hurt: to the nearest health, fighting back only
+      #   heal              badly hurt: to the nearest health by a safe way, fighting back only
+      #   scavenge          short of rounds: to the nearest rounds by a safe way, fighting back only
       TACTICS = %i[boss_fight kite_boss hold_door clear_way run_past hunt travel fight_in_open fight_from_cover
-                   standoff plan heal].freeze
+                   standoff plan heal scavenge].freeze
 
       def choose_buttons(game, pass:)
         @sight.read(game, pass: pass)
@@ -66,16 +67,16 @@ module Wolf3D
       private
 
       def play(target)
-        @plan = nil if @plan&.over?
-        if @plan
+        @tactic_before = @tactic
+        fetch = safe_walk_goal
+        if fetch
+          @tactic = fetch
+          buttons = walk_safely(target, fetch)
+          return buttons if buttons
+        end
+        if @plan&.active?
           @tactic = :plan
           return @plan.step(target)
-        end
-        health_cell = @supplies.nearest_of_kinds(%i[health]) if @sight.health < HEAL_BELOW && @strategy.stand_off?
-        if health_cell && !@boss_fight.awake?
-          @tactic_before = @tactic
-          @tactic = :heal
-          return heal(target, health_cell)
         end
         @standoff = nil if @standoff&.over?
         standing_off = !@standoff.nil? && !@standoff.wants_health?
@@ -93,39 +94,122 @@ module Wolf3D
         end
       end
 
-      # How far it walks for health by a way no man can see.
-      HEAL_STEPS = 80
+      # SHORT OF HEALTH OR ROUNDS IT FETCHES THEM FIRST, before any plan or fight it would start: below
+      # HEAL_BELOW health, the nearest health; below ROUNDS_LOW rounds, the nearest rounds lying anywhere,
+      # a clip or what a man dropped. A life on the fourth floor ran its chain gun dry, walked on to the
+      # corridor door with the knife, and died there a cell from the men.
+      ROUNDS_LOW = 20
 
-      # TO HEALTH BY A WAY NO LIVING MAN HAS A LINE TO, and with its back to nobody: it keeps the gun
-      # on where it last saw a man and steps backwards or sideways (Walker#step_buttons), shooting him
-      # if he shows. With no such way it stays in cover, the gun on that spot. Walking for health with
-      # its back turned, through the room it was hurt in, is how the fourth floor's lives ended.
-      # WAITING FOR A SAFE WAY HAS AN END: after this long a way only one man can see will do, a fight
-      # it can take. With none it waits in cover, the gun on where it last saw a man. Only after this
-      # long does it take any way, for a floor where nobody comes.
-      HEAL_WAIT_FOR_ONE_PASSES = 300
-      HEAL_WAIT_FOR_ANY_PASSES = 3000
-
-      def heal(target, health_cell)
-        @heal_waiting = 0 unless @tactic_before == :heal
-        return @gunfight.fight_from_corner(target.x, target.y) if target
-
-        @heal_waiting += 1
-        most_seeing = @heal_waiting > HEAL_WAIT_FOR_ONE_PASSES ? 2 : 1
-        unseen = lambda do |cell|
-          next false if cell == health_cell
-
-          # A doorway with anybody behind it is never walked through for health: it opens on them.
-          @sight.door?(cell) ? Standoff.exposure(cell, @sight) >= 1 : Standoff.exposure(cell, @sight) >= most_seeing
+      # Which of :heal and :scavenge it needs, or nil. Not while a boss is up, nor while it rests from
+      # a walk it gave up (SAFE_WALK_GIVE_UP_PASSES).
+      def safe_walk_goal
+        return nil unless @strategy.stand_off? && !@boss_fight.awake?
+        if @safe_walk_rest.to_i.positive?
+          @safe_walk_rest -= 1
+          return nil
         end
-        unseen = nil if @heal_waiting > HEAL_WAIT_FOR_ANY_PASSES
-        step = @walker.first_step_towards_nearest(within: HEAL_STEPS, avoiding: unseen) { |cell| cell == health_cell }
+        return :heal if @sight.health < HEAL_BELOW && @supplies.nearest_of_kinds(%i[health])
+        return :scavenge if @sight.ammo < ROUNDS_LOW && @supplies.nearest_rounds
+
+        nil
+      end
+
+      # How far it walks for health or rounds by a safe way.
+      SAFE_WALK_STEPS = 80
+
+      # BY A WAY NO LIVING MAN HAS A LINE TO, and with its back to nobody: it keeps the gun on where it
+      # last saw a man and steps backwards or sideways (Walker#step_buttons), shooting him if he shows.
+      # With no such way it stays in cover, the gun on that spot. Walking for health with its back
+      # turned, through the room it was hurt in, is how the fourth floor's lives ended.
+      #
+      # A ROOM WITH A LIVING MAN IN IT IS NEVER CROSSED, by the map's own room numbers (Level#area);
+      # only the room it stands in is. The line counts cannot see a man round a corner of the next
+      # room, and two lives on the fourth floor walked out of a fight for health into the room of seven
+      # men west of the big room, and ended there.
+      #
+      # WAITING FOR A SAFE WAY HAS AN END. After SAFE_WALK_ONE_MAN_PASSES a way only one man can see
+      # will do, a fight it can take. After SAFE_WALK_GIVE_UP_PASSES with no way at all it gives up and
+      # plays on the general way for SAFE_WALK_REST_PASSES, which draws men out and opens a way: two
+      # lives waited in cover for two minutes for men who never came.
+      SAFE_WALK_ONE_MAN_PASSES = 300
+      SAFE_WALK_GIVE_UP_PASSES = 1800
+      SAFE_WALK_REST_PASSES = 900
+
+      # The buttons for a pass of the walk to +goal+ (:heal or :scavenge), or nil when it gives up.
+      def walk_safely(target, goal)
+        @safe_walk_waiting = 0 unless @tactic_before == goal
+        return fight_while_fetching(target, goal) if target
+
+        @safe_walk_waiting += 1
+        if @safe_walk_waiting > SAFE_WALK_GIVE_UP_PASSES
+          @safe_walk_rest = SAFE_WALK_REST_PASSES
+          return nil
+        end
+        wanted = goal == :heal ? [@supplies.nearest_of_kinds(%i[health])] : @supplies.rounds_cells
+        step = safe_first_step(wanted)
         threat = @gunfight.last_seen
         facing = threat ? @sight.turn_buttons(@sight.view_error_to(*threat), Walker::WALK_AIM_VIEW_UNITS) : []
         return facing unless step
         return @walker.face_cell_buttons(step) + @walker.step_or_open_buttons(step) unless threat
 
         facing + @walker.step_or_open_buttons(step)
+      end
+
+      # A CLIP A FEW STEPS OFF IS PICKED UP UNDER FIRE: the gun stays on the man and it strafes or backs
+      # onto the clip (Walker#step_buttons turns nothing), so a room of men is not a reason to go
+      # without the rounds lying in it. Only by steps no more men can see than where it stands
+      # (Standoff.exposure), and never through a doorway. Otherwise it fights from cover.
+      GRAB_UNDER_FIRE_STEPS = 4
+      # Never inside two cells of him, where his hit is 0-63 and not 0-31 (Gunfight::KEEP_AWAY_CELLS).
+      GRAB_NEAREST_CELLS = 2
+
+      def fight_while_fetching(target, goal)
+        step = grab_step(target) if goal == :scavenge
+        return @gunfight.aim_and_fire(target) + @walker.step_or_open_buttons(step) if step
+
+        @gunfight.fight_from_corner(target.x, target.y)
+      end
+
+      def grab_step(target)
+        wanted = @supplies.rounds_cells
+        exposed = [Standoff.exposure(@sight.cell, @sight), 1].max
+        worse = lambda do |cell|
+          next false if wanted.include?(cell)
+
+          @sight.door?(cell) || Standoff.exposure(cell, @sight) > exposed ||
+            Gunfight.cells_apart(cell, target.x, target.y) < GRAB_NEAREST_CELLS
+        end
+        @walker.first_step_towards_nearest(within: GRAB_UNDER_FIRE_STEPS, avoiding: worse) { |cell| wanted.include?(cell) }
+      end
+
+      # The first step of a safe way to the nearest of +wanted+ cells, or nil.
+      def safe_first_step(wanted)
+        most_seeing = @safe_walk_waiting > SAFE_WALK_ONE_MAN_PASSES ? 2 : 1
+        manned = manned_rooms
+        unsafe = lambda do |cell|
+          next false if wanted.include?(cell)
+          # A doorway with anybody behind it is never walked through: it opens on them.
+          next Standoff.exposure(cell, @sight) >= 1 if @sight.door?(cell)
+
+          manned.include?(@level.area(*cell)) || Standoff.exposure(cell, @sight) >= most_seeing
+        end
+        @walker.first_step_towards_nearest(within: SAFE_WALK_STEPS, avoiding: unsafe) { |cell| wanted.include?(cell) }
+      end
+
+      # A DETOUR NEVER CROSSES A ROOM WITH A LIVING MAN IN IT, on the hardest setting, as the safe walk
+      # does not (#walk_safely): a life on the fourth floor gave up waiting for a safe way to health, and
+      # its ordinary detour to the nearest took it through the room of seven men west of the big room.
+      def detour_avoiding
+        return nil unless @strategy.stand_off?
+
+        manned = manned_rooms
+        ->(cell) { manned.include?(@level.area(*cell)) }
+      end
+
+      # The rooms other than its own with a living man in them.
+      def manned_rooms
+        rooms = @sight.men.map { |man| @level.area(man.x.floor, man.y.floor) }.uniq
+        rooms - [@level.area(*@sight.cell)]
       end
 
       # Whoever happens to stand in front of a running gun gets shot, at no cost in time.
@@ -139,6 +223,10 @@ module Wolf3D
       # Before each step of the way: a crowded room behind a door is ambushed at the door, and a step
       # several men could shoot at is not taken (Standoff), where the strategy says to.
       def ambush_if_crowded(ahead)
+        # A place of the floor's own plan comes first (FloorPlan).
+        @plan&.reach(ahead)
+        return if @plan&.active?
+
         if @level.door?(*ahead) && !@ambushed[ahead] && @strategy.hold_door?(ahead)
           @ambush = Ambush.new(ahead, @sight, @walker, @gunfight)
         elsif @standoff.nil? && !@stood_off[ahead] && @strategy.stand_off? && Standoff.crowded?(ahead, @sight)
@@ -172,7 +260,7 @@ module Wolf3D
         return way_point if @boss_fight.dead?
 
         @secret_plan.update
-        @secret_plan.goal || @supplies.choose_detour(leaving: @way_points.length == 1) || way_point
+        @secret_plan.goal || @supplies.choose_detour(leaving: @way_points.length == 1, avoiding: detour_avoiding) || way_point
       end
 
       def drop_reached_way_points

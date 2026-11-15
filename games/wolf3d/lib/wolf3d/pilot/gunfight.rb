@@ -36,7 +36,39 @@ module Wolf3D
       PEEK_OUT_PASSES = 35
       PEEK_FROM_HEALTH = 90
       PEEK_STEPS = 5
-      PEEK_NEAREST_CELLS = 2.5
+
+      # WHAT DISTANCE IS WORTH, by the original's own dice: a guard's shot is T_Shoot (wl_act2.cpp)
+      # and the player's is GunAttack (wl_agent.cpp). Distance there is in whole cells along the
+      # longer axis (dist), so a diagonal is no further than straight. Per shot, on average:
+      #
+      #   cells | guard on player: standing  running  from behind | player on man | rounds to kill
+      #         |                                                   |               | guard 25  officer 50
+      #     1   |                     30        18        31        |      32       |   1.5      2
+      #     3   |                     13         7        14        |      21       |   2        3
+      #     4   |                      6         3         7        |      17       |   2        4
+      #     6   |                      5         2         6        |      15       |   2.5      4
+      #     8   |                      4         1         6        |      13       |   3        5
+      #    10   |                      3         0         5        |      11       |   3.5      6
+      #    16   |                      0         0         4        |       5       |   7       12
+      #
+      # A guard's hit falls from 0-63 inside two cells to 0-31 inside four and 0-15 beyond, and his
+      # chance to hit loses 16 in 256 a cell (8 when the player cannot see him, which is the "from
+      # behind" column). The player's damage only falls from 0-63 to 0-42, and beyond four cells he
+      # misses more the further it is, so a kill costs more rounds there, not much more health.
+      # Running (Walker#run_or_open: holding A, or a walk with a sidestep) takes 96 in 256 off every
+      # guard's chance to hit. An SS shoots as if two thirds as far (dist*2/3).
+      #
+      # So it fights from KEEP_AWAY_CELLS or more: from four cells a kill costs about a round more
+      # than at one cell, and about a quarter of the health. It never peeks out to a cell nearer the
+      # man than that, and a man nearer than that while it stands and shoots is backed away from.
+      KEEP_AWAY_CELLS = 4
+      # AS FAR AS IT CAN, NOT FOUR OR NOTHING. Where no cell four off will do it takes three, then two,
+      # never one: the steepest step in the table is between one cell and two, where his hit halves.
+      # Held to four alone it often found no cell at all, and stood, or walked at him.
+      KEEP_AWAY_LADDER = [KEEP_AWAY_CELLS, 3, 2].freeze
+
+      # How far a cell is from the point (x, y), the way T_Shoot and GunAttack count it.
+      def self.cells_apart((cell_x, cell_y), x, y) = [(x.floor - cell_x).abs, (y.floor - cell_y).abs].max
 
       # How long a man who stepped out of sight stays where it thinks he is.
       REMEMBER_PASSES = 120
@@ -90,13 +122,20 @@ module Wolf3D
 
       # Stand and shoot.
       def fight(man)
+        buttons = aim_and_fire(man)
+        return buttons + [:up] if @sight.ammo.zero? && @sight.view_error_to(man.x, man.y).abs < WALK_INTO_FIGHT_VIEW_UNITS
+
+        buttons + back_away_buttons(man.x, man.y)
+      end
+
+      # Turn the gun onto him and fire once it is on him, and nothing else: whoever calls it may step
+      # anywhere meanwhile (FloorPlay, a clip picked up under fire).
+      def aim_and_fire(man)
         @fight_passes += 1
-        distance = @sight.distance_to_man(man)
         error = @sight.view_error_to(man.x, man.y)
-        tolerance = @sight.aim_tolerance(distance)
+        tolerance = @sight.aim_tolerance(@sight.distance_to_man(man))
         buttons = @sight.turn_buttons(error, tolerance)
         buttons << :b if error.abs <= tolerance && @sight.trigger_down?
-        buttons << :up if @sight.ammo.zero? && error.abs < WALK_INTO_FIGHT_VIEW_UNITS
         buttons
       end
 
@@ -114,7 +153,7 @@ module Wolf3D
         tolerance = @sight.aim_tolerance(@sight.distance_to(x, y))
         buttons = @sight.turn_buttons(error, tolerance)
         buttons << :b if error.abs <= tolerance && @sight.trigger_down?
-        hiding ? buttons + step_into_cover(x, y) : buttons
+        hiding ? buttons + step_into_cover(x, y) : buttons + back_away_buttons(x, y)
       end
 
       # A ROUND FIRED TO BE HEARD, which calls every man in a room joined to this one (wl_state.cpp,
@@ -198,15 +237,39 @@ module Wolf3D
         @sight.ammo.positive? && @sight.trigger_down? && @sight.clear_line?(step[0] + 0.5, step[1] + 0.5, x, y)
       end
 
+      # A step further from a man at (x, y) nearer than KEEP_AWAY_CELLS, the gun still on him, into a cell no
+      # more men can see than here (Standoff.exposure). None when no step is further, or every one
+      # is more exposed, or it has no rounds and has to walk at him.
+      def back_away_buttons(x, y)
+        here = Gunfight.cells_apart(@sight.cell, x, y)
+        return [] if here >= KEEP_AWAY_CELLS || @sight.ammo.zero?
+
+        exposed = Standoff.exposure(@sight.cell, @sight)
+        away = @walker.neighbours(@sight.cell).reject { |cell| @sight.door?(cell) }
+                      .select { |cell| Gunfight.cells_apart(cell, x, y) > here && Standoff.exposure(cell, @sight) <= exposed }
+                      .max_by { |cell| Gunfight.cells_apart(cell, x, y) }
+        away ? @walker.step_or_open_buttons(away) : []
+      end
+
       def step_into_cover(x, y)
         first_step = first_step_to_line(x, y, wants_line: false) || @walker.set_path_to([x.floor, y.floor])
         first_step ? @walker.step_or_open_buttons(first_step) : []
       end
 
       # The first step to the nearest cell that has a line to him, or has none.
+      # The first step to the nearest cell that has a line to him, or has none, at the furthest of
+      # KEEP_AWAY_LADDER it can find one: no cell that far, the next nearer, never one inside the last.
       def first_step_to_line(x, y, wants_line:, within: PEEK_STEPS, avoiding: nil)
-        beside_him = ->((cell_x, cell_y)) { Math.hypot(cell_x + 0.5 - x, cell_y + 0.5 - y) < PEEK_NEAREST_CELLS }
-        shunned = avoiding ? ->(cell) { beside_him.call(cell) || avoiding.call(cell) } : beside_him
+        KEEP_AWAY_LADDER.each do |cells|
+          step = first_step_to_line_at(x, y, cells, wants_line: wants_line, within: within, avoiding: avoiding)
+          return step if step
+        end
+        nil
+      end
+
+      def first_step_to_line_at(x, y, nearest_cells, wants_line:, within:, avoiding:)
+        too_near = ->(cell) { Gunfight.cells_apart(cell, x, y) < nearest_cells }
+        shunned = avoiding ? ->(cell) { too_near.call(cell) || avoiding.call(cell) } : too_near
         @walker.first_step_towards_nearest(within: within, avoiding: shunned) do |cell|
           @sight.clear_line?(cell[0] + 0.5, cell[1] + 0.5, x, y) == wants_line
         end

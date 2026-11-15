@@ -82,6 +82,18 @@ module Wolf3D
       # The nearest cell holding something of these kinds, whatever it is needed for.
       def nearest_of_kinds(kinds) = nearest(@pieces.select { |piece| kinds.include?(piece.kind) })
 
+      # Every cell with rounds lying on it: a clip of the map's still there, or what a man dropped.
+      def rounds_cells
+        clips = @pieces.select { |piece| piece.kind == :ammunition && !@sight.thing_gone?(piece.number) }.map(&:cell)
+        clips + @sight.drops
+      end
+
+      # The nearest of #rounds_cells that can be walked to, or nil.
+      def nearest_rounds
+        steps = @walker.steps_from_here
+        rounds_cells.select { |cell| steps[cell] }.min_by { |cell| steps[cell] }
+      end
+
       def better_gun_cells
         @pieces.select { |piece| GUNS.include?(piece.kind) && piece.bonus.worth_detour?(@sight) }.map(&:cell)
       end
@@ -90,13 +102,14 @@ module Wolf3D
 
       # Keep to the detour under way, or pick the nearest that pays for the walk. Answers the cell.
       # +leaving+ says the next stop is the way out: health carries over to the next floor, so before
-      # it goes it walks any distance for health it can take without waste.
-      def choose_detour(leaving: false)
+      # it goes it walks any distance for health it can take without waste. +avoiding+ is any cell the
+      # walk there must not cross; a detour that needs one is not taken.
+      def choose_detour(leaving: false, avoiding: nil)
         @detour = nil if @detour == @sight.cell || (@detour && !lying_at?(@detour))
         @detour = nil if @detour && health_piece_at?(@detour) && !health_wanted_at?(@detour)
         return @detour if @detour
 
-        steps = @walker.steps_from_here
+        steps = avoiding ? @walker.steps_avoiding(avoiding) : @walker.steps_from_here
         wanted = detour_limits(leaving)
         @detour = wanted.keys.select { |cell| steps[cell].to_i.between?(1, wanted[cell] - 1) }
                         .min_by { |cell| steps[cell] }

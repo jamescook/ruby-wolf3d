@@ -14,7 +14,7 @@ module Wolf3D
     #   men had a line to him, and +by+, the man most likely to have fired.
     # - +shot+: a round spent, the gun, how far off the nearest man in line stood, and whether any man
     #   lost hit points before the next round or SHOT_FRAMES had passed.
-    # - +kill+: a man who fell, and where.
+    # - +kill+: a man who fell, where, and how many are left standing on the floor.
     # - +death+: BJ's, where, and +by+ as on his last wound.
     # - +end+: won or lost, on which floor and frame.
     #
@@ -172,7 +172,8 @@ module Wolf3D
           before = @hit_points[man.number].to_i
           if before.positive? && !man.alive?
             write(event: :kill, floor: @floor, frame: @frame, **@names.fetch(man.number, { kind: :unknown }),
-                  at: [man.x.round(1), man.y.round(1)], distance: @sight.distance_to_man(man).round(1))
+                  at: [man.x.round(1), man.y.round(1)], distance: @sight.distance_to_man(man).round(1),
+                  left: sight.men.length)
           end
           @hit_points[man.number] = man.hit_points
         end

@@ -41,7 +41,7 @@ def line_for(event, shots)
   when "wound"
     format("%s %s hit    -%-3d -> %3d health  %-14s at %s, %d in line, by %s", time, floor, event["damage"],
            [event["health"], 0].max, event["tactic"], event["at"]&.join(","), event["men_with_line"], man(event["by"]))
-  when "kill" then "#{time} #{floor} kill    #{event['kind']} from #{event['home']&.join(',')}"
+  when "kill" then "#{time} #{floor} kill    #{event['kind']} from #{event['home']&.join(',')}#{", #{event['left']} left" if event['left']}"
   when "stuck"
     "#{time} #{floor} STUCK   2 min unchanged at #{event['at']&.join(',')}, #{event['tactic']}, #{event['health']} health, #{event['ammo']} rounds"
   when "status"
