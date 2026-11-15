@@ -33,11 +33,13 @@ module Wolf3D
       # A SHUT DOOR HIDES WHO IS BEHIND IT, and walking into its doorway opens it with them a step
       # away, so a doorway counts every living man within BEYOND_DOOR_CELLS whatever the line says.
       # Counted by line alone, the doorway at (38,48) of the fourth floor looked empty, and four
-      # lives walked into it with the corridor's men on both sides.
+      # lives walked into it with the corridor's men on both sides. An open door hides nobody, and
+      # is counted by line like any cell: counted as shut, the clips of the men who fell in the open
+      # doorway of the big room were never fetched, and a life ran out of rounds two steps from them.
       BEYOND_DOOR_CELLS = 6.0
 
       def self.men_seeing((x, y), sight)
-        near_door = sight.door?([x, y])
+        near_door = sight.door?([x, y]) && !sight.door_ajar?([x, y])
         sight.men.select do |man|
           distance = Math.hypot(man.x - x - 0.5, man.y - y - 0.5)
           next distance < BEYOND_DOOR_CELLS if near_door

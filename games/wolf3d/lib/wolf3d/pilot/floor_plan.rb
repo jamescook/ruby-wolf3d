@@ -61,9 +61,10 @@ module Wolf3D
       NEAR_CELLS = 1.5
       QUIET_PASSES = 300
       MOST_PASSES = 4000
-      # A round every WAKE_EVERY_PASSES, given WAKE_PASSES to step to the pistol and fire.
-      WAKE_EVERY_PASSES = 90
-      WAKE_PASSES = 20
+      # ONE ROUND, AND ANOTHER ONLY AFTER WAKE_QUIET_PASSES with nobody in sight. One is heard by every
+      # man in a room joined to this one; more call nobody new. A round every second and a half for
+      # the whole of a hold spent 51 of 99 rounds on the fourth floor's big room, and the life ran dry.
+      WAKE_QUIET_PASSES = 240
 
       def self.for(level, sight, walker, gunfight)
         holds = PLANS[level.name]
@@ -122,6 +123,9 @@ module Wolf3D
         @stage = :walking
         @passes = 0
         @quiet_passes = 0
+        @wake_quiet_passes = 0
+        @wake_owed = true
+        @wake_rounds = nil
         @room_men = @hold.room ? men_in_room(@level.area(*@hold.room)) : []
       end
 
@@ -187,14 +191,33 @@ module Wolf3D
       def hold(target)
         if target
           @quiet_passes = 0
+          @wake_quiet_passes = 0
           return @gunfight.fight(target)
         end
         @quiet_passes += 1
         over = @hold.room ? room_cleared? : @quiet_passes > QUIET_PASSES
         return next_hold.then { [] } if over
 
-        buttons = @walker.face_cell_buttons(@hold.faces)
-        (@passes % WAKE_EVERY_PASSES) < WAKE_PASSES ? buttons + @gunfight.wake_shot : buttons
+        @walker.face_cell_buttons(@hold.faces) + wake_buttons
+      end
+
+      # A round is owed as the hold begins (#start_hold) and after every WAKE_QUIET_PASSES with nobody
+      # in sight; it is paid once the rounds have gone down by one.
+      def wake_buttons
+        @wake_quiet_passes += 1
+        if @wake_quiet_passes > WAKE_QUIET_PASSES
+          @wake_owed = true
+          @wake_quiet_passes = 0
+        end
+        return [] unless @wake_owed
+
+        @wake_rounds ||= @sight.ammo
+        if @sight.ammo < @wake_rounds
+          @wake_owed = false
+          @wake_rounds = nil
+          return []
+        end
+        @gunfight.wake_shot
       end
     end
   end

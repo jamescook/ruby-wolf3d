@@ -158,7 +158,7 @@ module Wolf3D
       # A CLIP A FEW STEPS OFF IS PICKED UP UNDER FIRE: the gun stays on the man and it strafes or backs
       # onto the clip (Walker#step_buttons turns nothing), so a room of men is not a reason to go
       # without the rounds lying in it. Only by steps no more men can see than where it stands
-      # (Standoff.exposure), and never through a doorway. Otherwise it fights from cover.
+      # (Standoff.exposure), and never through a shut door. Otherwise it fights from cover.
       GRAB_UNDER_FIRE_STEPS = 4
       # Never inside two cells of him, where his hit is 0-63 and not 0-31 (Gunfight::KEEP_AWAY_CELLS).
       GRAB_NEAREST_CELLS = 2
@@ -176,7 +176,7 @@ module Wolf3D
         worse = lambda do |cell|
           next false if wanted.include?(cell)
 
-          @sight.door?(cell) || Standoff.exposure(cell, @sight) > exposed ||
+          (@sight.door?(cell) && !@sight.door_ajar?(cell)) || Standoff.exposure(cell, @sight) > exposed ||
             Gunfight.cells_apart(cell, target.x, target.y) < GRAB_NEAREST_CELLS
         end
         @walker.first_step_towards_nearest(within: GRAB_UNDER_FIRE_STEPS, avoiding: worse) { |cell| wanted.include?(cell) }
