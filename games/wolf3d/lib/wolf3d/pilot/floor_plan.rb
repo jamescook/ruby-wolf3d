@@ -78,7 +78,7 @@ module Wolf3D
         @sight = sight
         @walker = walker
         @gunfight = gunfight
-        start_hold
+        start_hold if active?
       end
 
       # Is a hold under way?
@@ -94,7 +94,7 @@ module Wolf3D
         return unless place
 
         spot_room = @level.area(*place.spot)
-        return unless (place.room && spot_room == @level.area(*place.room)) || men_in_room(spot_room).empty?
+        return unless (place.room && spot_room == @level.area(*place.room)) || men_near_spot(place.spot, spot_room).empty?
 
         @waiting.reject! { |hold| hold == place || (place.room && hold.room == place.room) }
         @holds.unshift(place)
@@ -130,8 +130,25 @@ module Wolf3D
       end
 
       # The numbers of the living men standing in room +area+ now.
+      # The living men of room +area+ within SPOT_ROOM_CELLS of +spot+. A long hall is one room: on the
+      # first floor a man twenty cells up the south hall kept its hold from ever starting.
+      SPOT_ROOM_CELLS = 8.0
+
+      def men_near_spot((x, y), area)
+        @sight.men.select do |man|
+          room_of(man.x.floor, man.y.floor) == area && Math.hypot(man.x - x - 0.5, man.y - y - 0.5) < SPOT_ROOM_CELLS
+        end
+      end
+
+      # THE ROOM A MAN STANDS IN, where the map numbers his cell, or else the room of a cell beside it.
+      # A man placed on the map's ambush mark (Level::AMBUSH) stands on a cell with no room number, and
+      # he is still that room's: the second floor's south room has an SS and a guard on such marks.
+      def room_of(x, y)
+        @level.area(x, y) || FloorReport::STEPS.lazy.filter_map { |dx, dy| @level.area(x + dx, y + dy) }.first
+      end
+
       def men_in_room(area)
-        @sight.men.select { |man| @level.area(man.x.floor, man.y.floor) == area }.map(&:number)
+        @sight.men.select { |man| room_of(man.x.floor, man.y.floor) == area }.map(&:number)
       end
 
       # Is a hold on a room over: every man who was in it as the hold began dead?

@@ -245,7 +245,7 @@ module Wolf3D
       @floor = floor
       @buttons = []
       @floor_play = FloorPlay.new(level: @levels.fetch(floor), report: @reports.fetch(floor), scenery: @scenery.fetch(floor),
-                                  strategy: Strategy.for(@difficulty))
+                                  strategy: Strategy.for(@difficulty, floor_number: floor + 1 + @first_floor))
     end
   end
 end

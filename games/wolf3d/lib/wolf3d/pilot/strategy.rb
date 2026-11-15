@@ -5,12 +5,20 @@ module Wolf3D
     # HOW IT PLAYS ON ONE SETTING. Each pass the floor's parts have read the game and settled who the
     # man to deal with is; a strategy says which of FloorPlay::TACTICS to use about him, and which
     # doors are worth holding. FloorPlay carries the tactic out. One strategy is made for each life
-    # on a floor, from the class Strategy.for picks by difficulty.
+    # on a floor, from the class Strategy.for picks by difficulty and floor.
     #
     # This class is what every setting shares. A setting's own plan is a subclass in strategy/.
     class Strategy
-      # The class for a row of the difficulty screen.
-      def self.for(difficulty) = difficulty == HARDEST_DIFFICULTY ? Guerrilla : Steady
+      # The hardest setting's first floors keep the plan that cleared them (Raider); Guerrilla's
+      # holds and stand-offs are for the fourth floor on.
+      RAIDER_FLOORS = (1..3)
+
+      # The class for a row of the difficulty screen, on floor +floor_number+ counted from one.
+      def self.for(difficulty, floor_number:)
+        return Steady unless difficulty == HARDEST_DIFFICULTY
+
+        RAIDER_FLOORS.cover?(floor_number) ? Raider : Guerrilla
+      end
 
       def initialize(level:, sight:, gunfight:, boss_fight:)
         @level = level
@@ -44,3 +52,4 @@ end
 
 require_relative "strategy/steady"
 require_relative "strategy/guerrilla"
+require_relative "strategy/raider"
