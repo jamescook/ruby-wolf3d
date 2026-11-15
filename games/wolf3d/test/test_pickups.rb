@@ -120,6 +120,23 @@ class TestPickups < Minitest::Test
     assert_equal 1, gone(run, 0)
   end
 
+  # ...AND TWENTY-FIVE ROUNDS, the third thing it gives (wl_agent.cpp, GetBonus, bo_fullheal:
+  # HealSelf (99), GiveAmmo (25), GiveExtraMan). A player already at the cap takes it all the
+  # same, because the go is what it is for.
+  def test_a_one_up_hands_you_twenty_five_rounds_as_well
+    run = walk_east_over([ONE_UP], cells: 2)
+
+    assert_equal FP::START_AMMO + 25, run[:ammo]
+  end
+
+  def test_a_one_up_is_taken_with_the_rounds_at_the_cap
+    run = walk_east_over([*Array.new(ENOUGH_CLIPS - 1) { CLIP }, ONE_UP], cells: ENOUGH_CLIPS + 1, side: 24)
+
+    assert_equal Pickups::MOST_AMMO, run[:ammo], "ninety-nine rounds and no more"
+    assert_equal 1, gone(run, ENOUGH_CLIPS - 1), "the one-up is off the floor"
+    assert_equal Wolf3D::Lives::START + 1, run[:lives]
+  end
+
   def test_good_food_is_worth_what_the_original_says
     under_fire = 200
     fed = shot_at_standing_on(GOOD_FOOD, frames: under_fire)

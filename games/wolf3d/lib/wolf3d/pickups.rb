@@ -49,9 +49,11 @@ module Wolf3D
 
     # ...and the two odd ones. What is left of somebody heals one, and only when you are down to
     # this much — above it you cannot bring yourself to take it. The one-up heals ninety-nine,
-    # which from any health a living player has is the same as filling it, and hands you a go.
+    # which from any health a living player has is the same as filling it, gives twenty-five
+    # rounds, and hands you a go (wl_agent.cpp, GetBonus, bo_fullheal).
     NEARLY_DEAD = 10
     ONE_UP_HEAL = 99
+    ONE_UP_ROUNDS = 25
 
     # WHAT A GUARD'S BODY IS WORTH: half a clip, which is what the original places when one falls.
     # Half rather than whole is the whole economy of the game — killing pays for itself and does
@@ -357,7 +359,8 @@ module Wolf3D
     end
 
     # The one-up, which is taken whatever state you are in: it fills the health of a player who
-    # was already full, and there is always room for another go.
+    # was already full, tops up the rounds of one who is not at the cap, and there is always room
+    # for another go. It is the one thing on a floor that gives three.
     #
     # IT COUNTS AS TREASURE, which is not obvious and is the original's own accounting: the
     # one-up sits in the same arm of GetBonus as the cross, the chalice, the bible and the crown,
@@ -366,6 +369,7 @@ module Wolf3D
     def give_another_go
       @player.health += ONE_UP_HEAL
       @player.health.clamp! 0, FULL_HEALTH
+      give_ammunition(ONE_UP_ROUNDS)
       @lives&.give_one
       @player.treasures += 1
       @took = 1
