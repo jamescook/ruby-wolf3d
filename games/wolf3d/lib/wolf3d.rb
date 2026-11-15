@@ -467,3 +467,6 @@ module Wolf3D
   def self.program = GAME.program
   def self.build_rom(**) = GAME.build_rom(**)
 end
+
+# After the game: a song of its, alone on a Super Nintendo cartridge.
+VBlank.require_game_file "wolf3d/snes_song"

@@ -194,8 +194,8 @@ module Wolf3D
       elsif !down && note
         finish(note, time)
         sounding[channel] = nil
-      elsif down && hz(channel) != note[:hz]
-        note[:hz] = hz(channel)
+      elsif down && pitch_hz(channel) != note[:hz]
+        note[:hz] = pitch_hz(channel)
         note[:changes] << Change.new(at: time, hz: note[:hz], volume: nil)
       end
     end
@@ -209,7 +209,7 @@ module Wolf3D
     end
 
     def strike(channel, time)
-      { channel: channel, at: time, hz: hz(channel), volume: volume(channel), first_hz: hz(channel),
+      { channel: channel, at: time, hz: pitch_hz(channel), volume: volume(channel), first_hz: pitch_hz(channel),
         first_volume: volume(channel), instrument: instrument(channel), changes: [] }
     end
 
@@ -218,7 +218,7 @@ module Wolf3D
                          volume: note[:first_volume], instrument: note[:instrument], changes: note[:changes])
     end
 
-    def hz(channel)
+    def pitch_hz(channel)
       key = @registers[KEY + channel]
       self.class.hertz(((key & 3) << 8) | @registers[LOW_PITCH + channel], (key >> 2) & 7)
     end
