@@ -34,11 +34,16 @@ source "https://rubygems.org"
 # cartridge on a real console, so it needs it. Bundler builds its C extension on install, per
 # Ruby ABI — which is what makes changing Ruby version a rebuild rather than a library that
 # will not load. It needs libmgba: brew install mgba, or apt install libmgba-dev.
+#
+# THE SUPER NINTENDO'S EMULATOR comes from the same repository, for the tests that hear the music
+# a Super Nintendo cartridge plays. It is bsnes, built as a library the first time it is installed
+# (it needs make, patch and a C++ compiler), and driven from Ruby with no extension of its own.
 git "https://github.com/vblank-rb/vblank.git",
     branch: "main",
-    glob: "{,ruby-gba-emulator/}*.gemspec" do
+    glob: "{,ruby-gba-emulator/,ruby-snes-emulator/}*.gemspec" do
   gem "vblank"
   gem "ruby-gba-emulator"
+  gem "ruby-snes-emulator"
 end
 
 gem "minitest", "~> 6.0"

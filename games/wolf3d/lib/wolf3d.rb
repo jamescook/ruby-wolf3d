@@ -41,6 +41,7 @@ require_relative "wolf3d/vswap"
 require_relative "wolf3d/adlib_sounds"
 require_relative "wolf3d/adlib_effect_player"
 require_relative "wolf3d/adlib_music"
+require_relative "wolf3d/opl2_score"
 # ...and the pictures of the gun in your hands, which are the last twenty sprites of it. Up
 # here with the reader rather than beside the other two atlases, because a release written for
 # the tests has to know how many sprites it must hold to have them.
