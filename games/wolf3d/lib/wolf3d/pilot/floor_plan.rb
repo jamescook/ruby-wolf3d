@@ -24,8 +24,8 @@ module Wolf3D
     #
     # Plans are by the floor's name in GAMEMAPS, so a floor of another copy gets none.
     class FloorPlan
-      Hold = Data.define(:spot, :faces, :door, :near, :room) do
-        def initialize(spot:, faces:, door: nil, near: nil, room: nil) = super
+      Hold = Data.define(:spot, :faces, :door, :near, :room, :foe) do
+        def initialize(spot:, faces:, door: nil, near: nil, room: nil, foe: nil) = super
       end
 
       # THE SHAREWARE'S FOURTH FLOOR (Wolf1 Map4), where every seed died with the general play. Read
@@ -61,8 +61,19 @@ module Wolf3D
       # room 35 through door (15,17) into room 6, five men, two of them either side of the door at
       # (14,15) and (14,20). Walked through with full health and 52 rounds, a life took 30 and 60 at
       # a cell and a half. Held from (21,17), six cells back across room 35.
+      #
+      # THE SHAREWARE'S FIFTH FLOOR (Wolf1 Map5): the north-east hall, room 18, a column from y11 to y30
+      # cut by door (47,16). Its north end holds men on ambush marks: (45,15) in the corner beside the
+      # door facing east, and (47,12) facing the door. With them alive, holding the next door (50,13)
+      # from inside the hall was a life shot from (45,15) at under two cells. So the door is opened and
+      # each is met from the south at range: (45,15) from (49,17), with a line to him through the
+      # door's cell, and (47,12) from (47,20) straight up through it. Then door (50,13) into room 20,
+      # four SS facing it, is held from (45,13), five cells back across the hall's north end.
       PLANS = Ractor.make_shareable(
-        { "Wolf1 Map1" => [Hold.new(spot: [21, 17], faces: [15, 17], door: [15, 17], near: [15, 17], room: [10, 17])],
+        { "Wolf1 Map5" => [Hold.new(spot: [49, 17], faces: [45, 15], door: [47, 16], near: [47, 16], foe: [45, 15]),
+                           Hold.new(spot: [47, 20], faces: [47, 12], door: [47, 16], near: [47, 16], foe: [47, 12]),
+                           Hold.new(spot: [45, 13], faces: [50, 13], door: [50, 13], near: [50, 13], room: [57, 13])],
+          "Wolf1 Map1" => [Hold.new(spot: [21, 17], faces: [15, 17], door: [15, 17], near: [15, 17], room: [10, 17])],
           "Wolf1 Map3" => [Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53], room: [45, 56]),
                            Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53])],
           "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3]),
@@ -131,7 +142,8 @@ module Wolf3D
         return unless place
 
         spot_room = @level.area(*place.spot)
-        return unless (place.room && spot_room == @level.area(*place.room)) || men_near_spot(place.spot, spot_room).empty?
+        near_spot = men_near_spot(place.spot, spot_room).reject { |man| place.foe && man_at?(man, place.foe) }
+        return unless (place.room && spot_room == @level.area(*place.room)) || near_spot.empty?
 
         @waiting.reject! { |hold| hold == place || (place.room && hold.room == place.room) }
         @holds.unshift(place)
@@ -141,7 +153,7 @@ module Wolf3D
       # The buttons for this pass. A man in sight is shot on the way to a hold too.
       def step(target)
         @passes += 1
-        next_hold if @passes > MOST_PASSES || (@hold.room && room_cleared?)
+        next_hold if @passes > MOST_PASSES || (@hold.room && room_cleared?) || (@hold.foe && foe_dead?)
         return [] unless active?
         return @gunfight.fight(target) if target && @stage == :walking
 
@@ -164,7 +176,19 @@ module Wolf3D
         @wake_owed = true
         @wake_rounds = nil
         @room_men = @hold.room ? men_in_room(@level.area(*@hold.room)) : []
+        @foe_number = @hold.foe && @sight.men.find { |man| man_at?(man, @hold.foe) }&.number
       end
+
+      # A MAN ON AN AMBUSH MARK (Level::AMBUSH) NEVER COMES WHEN CALLED: he stands until he sees the
+      # player (wl_act2.cpp, FL_AMBUSH). So a hold with a +foe+, the cell he stands on, stands where it
+      # has a line to him at range, faces him, fires no calling round, and is over once he is dead
+      # (or was not there as it began). He does not keep its spot from being taken, though he is in
+      # its room: he is what it is there for.
+      FOE_CELLS = 1.5
+
+      def man_at?(man, (x, y)) = Math.hypot(man.x - x - 0.5, man.y - y - 0.5) < FOE_CELLS
+
+      def foe_dead? = @foe_number.nil? || @sight.men.none? { |man| man.number == @foe_number }
 
       # The numbers of the living men standing in room +area+ now.
       # The living men of room +area+ within SPOT_ROOM_CELLS of +spot+. A long hall is one room: on the
@@ -199,11 +223,15 @@ module Wolf3D
         start_hold if active?
       end
 
-      # The cell on this side of the door, the side the hold's spot is on.
+      # The cell a step through the door on the side the hold's spot is on, along the way the door
+      # passes: a spot off to one side of the door's line, for a line to a foe, still opens it from
+      # in front.
       def beside_door
         door_x, door_y = @hold.door
         spot_x, spot_y = @hold.spot
-        [door_x + (spot_x <=> door_x), door_y + (spot_y <=> door_y)]
+        across = [door_x, door_y + (spot_y <=> door_y)]
+        along = [door_x + (spot_x <=> door_x), door_y]
+        @level.floor?(*across) && across != @hold.door ? across : along
       end
 
       def walk_to(cell, arrive_as:)
@@ -249,10 +277,21 @@ module Wolf3D
           return @gunfight.fight(target)
         end
         @quiet_passes += 1
-        over = @hold.room ? room_cleared? : @quiet_passes > QUIET_PASSES
+        over = if @hold.foe then foe_dead?
+               elsif @hold.room then room_cleared?
+               else @quiet_passes > QUIET_PASSES
+               end
         return next_hold.then { [] } if over
 
-        @walker.face_cell_buttons(@hold.faces) + wake_buttons
+        # A door shuts by itself a few seconds after it opens (wl_act1.cpp, DoorOpen), and a man on an
+        # ambush mark never opens it: the line to him is only there while it is open, so it is opened
+        # again.
+        if @hold.foe && @hold.door && !@sight.door_ajar?(@hold.door)
+          @stage = :walking
+          return []
+        end
+
+        @walker.face_cell_buttons(@hold.faces) + (@hold.foe ? [] : wake_buttons)
       end
 
       # A round is owed as the hold begins (#start_hold) and after every WAKE_QUIET_PASSES with nobody
