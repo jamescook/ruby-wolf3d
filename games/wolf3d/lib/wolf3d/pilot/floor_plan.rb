@@ -56,8 +56,14 @@ module Wolf3D
       # the whole game. So the door is held from (45,58), five cells back: first for room 27 itself,
       # whose men are behind the player as it faces the door and would keep a hold from starting, and
       # then for whoever comes through, the man at (46,52) among them once a round calls him.
+      #
+      # THE SHAREWARE'S FIRST FLOOR (Wolf1 Map1), played by Raider: one door. The way goes west out of
+      # room 35 through door (15,17) into room 6, five men, two of them either side of the door at
+      # (14,15) and (14,20). Walked through with full health and 52 rounds, a life took 30 and 60 at
+      # a cell and a half. Held from (21,17), six cells back across room 35.
       PLANS = Ractor.make_shareable(
-        { "Wolf1 Map3" => [Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53], room: [45, 56]),
+        { "Wolf1 Map1" => [Hold.new(spot: [21, 17], faces: [15, 17], door: [15, 17], near: [15, 17], room: [10, 17])],
+          "Wolf1 Map3" => [Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53], room: [45, 56]),
                            Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53])],
           "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3]),
                            Hold.new(spot: [18, 5], faces: [18, 9], door: [18, 9]),
