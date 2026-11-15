@@ -2008,6 +2008,22 @@ module Wolf3D
     # The height is also left behind for whatever stands in the room, which reads it to know
     # what it is behind. A ray that met nothing leaves nothing, so a guard at the end of an
     # open corridor is not held back by a wall that is not there.
+    #
+    # WHAT THE WALLS COST, AND WHERE IT IS NOT WORTH LOOKING AGAIN. The pixels this draws are
+    # most of the walls routine (about two thirds of it) and the biggest single thing in a frame
+    # walking about a floor; the walk that finds them (#cast) is small beside them, so a sweep
+    # that answers the whole fan at once can win only the last few points of a frame. Read
+    # off the console, a row of a strip on screen is eight instructions for its four pixels: one
+    # byte of the picture read from the cartridge, doubled into a halfword, two halfword stores,
+    # the step down the picture, the step down the screen, the count and the branch. VBlank sets
+    # the cartridge to its fastest reads at power-on. So there is no slack in the game here: the
+    # loop is VBlank's draw_column_at, and what the game decides is only how many pixels it asks
+    # for. Asking for fewer changes how the game looks: a narrower view, wider strips, or
+    # `screen :bitmap, pixel_size: 2`, which draws a quarter of the pixels at a chunkier look.
+    #
+    # Read with dump_func, the listing prints the second store as `[r11]` where the word in the
+    # cartridge says `[r11, #2]`, and the byte read as LDR. The bytes are right and so is the
+    # picture: every strip is one colour across its four pixels on the console.
     def strip(col, slice)
       b = @b
       depth = @standing&.depth
