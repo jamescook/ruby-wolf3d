@@ -22,6 +22,8 @@ module Wolf3D
 
         def stand_off? = true
 
+        def floor_plan? = true
+
         # A DOOR WITH TWO MEN BEHIND IT IS HELD, whatever the gun: opened, backed off from, and its men
         # shot as they come through one at a time, rather than walked into.
         def hold_door?(door) = Ambush.worth_holding?(door, @sight, @level, least_men: 2, least_gun: Weapons::PISTOL)

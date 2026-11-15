@@ -47,8 +47,19 @@ module Wolf3D
       # - THE ROOM NORTH OF THE CORRIDOR (room 19), four men, entered at (40,40) from the corridor.
       #   Held from (40,44), four cells back.
       # - THE SOUTH-EAST ROOM (room 21), seven men, entered at (48,54). Held from (43,54).
+      #
+      # THE SHAREWARE'S THIRD FLOOR (Wolf1 Map3), played by Raider: one door. The way goes north out
+      # of room 27 through door (45,53), and a guard of room 28 stands a step past it at (46,52), round
+      # the corner from the doorway: neither sees the other until the player is in the doorway, a cell
+      # and a half from him, where any man sees whatever way he faces (wl_state.cpp, CheckSight,
+      # MINSIGHT). Walked through, it cost 18, 47, 22 and 50 on rules-only seeds and twice a life in
+      # the whole game. So the door is held from (45,58), five cells back: first for room 27 itself,
+      # whose men are behind the player as it faces the door and would keep a hold from starting, and
+      # then for whoever comes through, the man at (46,52) among them once a round calls him.
       PLANS = Ractor.make_shareable(
-        { "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3]),
+        { "Wolf1 Map3" => [Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53], room: [45, 56]),
+                           Hold.new(spot: [45, 58], faces: [45, 53], door: [45, 53], near: [45, 53])],
+          "Wolf1 Map4" => [Hold.new(spot: [2, 3], faces: [7, 3]),
                            Hold.new(spot: [18, 5], faces: [18, 9], door: [18, 9]),
                            Hold.new(spot: [12, 30], faces: [6, 30], door: [6, 30], near: [6, 30], room: [3, 30]),
                            Hold.new(spot: [24, 30], faces: [30, 30], door: [30, 30], near: [30, 30], room: [25, 35]),
@@ -65,6 +76,26 @@ module Wolf3D
       # man in a room joined to this one; more call nobody new. A round every second and a half for
       # the whole of a hold spent 51 of 99 rounds on the fourth floor's big room, and the life ran dry.
       WAKE_QUIET_PASSES = 240
+
+      # ROOMS NEVER ENTERED FOR WHAT LIES IN THEM, by the map's own room numbers (Level#area), on a
+      # floor where the way does not go through them and a walk into them for a pickup is what ends
+      # lives. The way itself is walked as ever; only a detour (Supplies#choose_detour) keeps out.
+      #
+      # THE SHAREWARE'S THIRD FLOOR (Wolf1 Map3). The way runs north to south down the long hall at
+      # x38 and never goes west of it, but west of the hall lie a health at (18,47) and, in room 14 at
+      # the south-west corner, four of 25 and five clips, through rooms of men in a row: room 8 (door
+      # (35,50)), room 9 (door (27,50)), room 12 (door (19,50)), room 13 (door (11,50), four men),
+      # and north of room 12, room 16 (door (15,46)) and room 15 (door (11,42)), with four dogs above.
+      # Rules-only runs, 100 health, the chain gun and 60 rounds, one life: two seeds of eight died
+      # on that walk (a hit of 62 through door (15,46) from (15,45), and a life run down to twelve
+      # rounds three rooms north), and every seed that lived went there. East of the hall, a health of
+      # 25 at (47,24) lies in room 33 with an SS and two guards, inside the ring of room 32 with four
+      # more, and room 34 beside it holds four: with the west closed, a hurt life walked there and an
+      # SS took 44 of it at under two cells.
+      CLOSED_ROOMS = Ractor.make_shareable({ "Wolf1 Map3" => [8, 9, 12, 13, 14, 15, 16, 32, 33, 34] })
+
+      # The room numbers of +level+ a detour keeps out of.
+      def self.closed_rooms(level) = CLOSED_ROOMS.fetch(level.name, [])
 
       def self.for(level, sight, walker, gunfight)
         holds = PLANS[level.name]

@@ -106,7 +106,6 @@ module Wolf3D
       return finish_run(won: true) if @one_life && floor_started_over?(game, lives)
 
       watch_for_stuck(game, floor)
-      give_up_without_rounds(game, floor)
 
       # Dying puts the floor back as it was, and a life won by score or by a pickup changes nothing.
       if floor != @floor || lives < @lives
@@ -180,17 +179,6 @@ module Wolf3D
       finish_run(won: false)
       raise Lost, "The pilot was stuck on floor #{floor + 1 + @first_floor} at #{now[0]},#{now[1]}, " \
                   "#{@floor_play&.tactic}, for two minutes to frame #{@frame}."
-    end
-
-    # THE KNIFE ALONE IS A RUN LOST on the hardest setting: a man has to be walked up to, a cell away,
-    # where his shot takes up to 63 (T_Shoot), and floors there hold rooms of seven. So with no
-    # rounds left the run ends saying so. Short of rounds it fetches the men's dropped clips first
-    # (FloorPlay::ROUNDS_LOW); this is what is left when there were none to fetch.
-    def give_up_without_rounds(game, floor)
-      return unless @difficulty == HARDEST_DIFFICULTY && game.var(:ammo).zero? && game.var(:health).positive?
-
-      finish_run(won: false)
-      raise Lost, "The pilot ran out of rounds on floor #{floor + 1 + @first_floor}, on frame #{@frame}."
     end
 
     # A won game ends through the same flag as a lost one.

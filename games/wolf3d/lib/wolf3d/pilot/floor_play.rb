@@ -22,7 +22,8 @@ module Wolf3D
         @boss_fight = BossFight.new(@sight, @walker, @gunfight, @supplies)
         @secret_plan = SecretPlan.new(report, @route, @sight, @walker, @supplies)
         @strategy = strategy.new(level: level, sight: @sight, gunfight: @gunfight, boss_fight: @boss_fight)
-        @plan = FloorPlan.for(level, @sight, @walker, @gunfight) if @strategy.stand_off?
+        @plan = FloorPlan.for(level, @sight, @walker, @gunfight) if @strategy.floor_plan?
+        @closed_rooms = @strategy.floor_plan? ? FloorPlan.closed_rooms(level) : []
       end
 
       # BADLY HURT, IT STOPS GOING ON and walks for health, fighting back only at whoever it sees. A
@@ -100,19 +101,28 @@ module Wolf3D
       # corridor door with the knife, and died there a cell from the men.
       ROUNDS_LOW = 20
 
+      #
+      # THE KNIFE IS THE LAST RESORT, on every strategy: with no rounds at all it fetches the nearest
+      # rounds by the same safe walk, and goes at a man with the knife only when there are none to
+      # fetch, when the walk gives up, or when a man is in sight and no rounds lie within a few
+      # steps (#fight_while_fetching). The first floor starts with eight rounds and a pistol, and a
+      # life that spent them before reaching a clip has nothing else.
+      #
       # Which of :heal and :scavenge it needs, or nil. Not while a boss is up, nor while it rests from
       # a walk it gave up (SAFE_WALK_GIVE_UP_PASSES).
       def safe_walk_goal
-        return nil unless @strategy.stand_off? && !@boss_fight.awake?
+        return nil if @boss_fight.awake?
         if @safe_walk_rest.to_i.positive?
           @safe_walk_rest -= 1
           return nil
         end
-        return :heal if @sight.health < HEAL_BELOW && @supplies.nearest_of_kinds(%i[health])
-        return :scavenge if @sight.ammo < ROUNDS_LOW && @supplies.nearest_rounds
+        return :heal if @strategy.stand_off? && @sight.health < HEAL_BELOW && @supplies.nearest_of_kinds(%i[health])
+        return :scavenge if short_of_rounds? && @supplies.nearest_rounds
 
         nil
       end
+
+      def short_of_rounds? = @sight.ammo.zero? || (@strategy.stand_off? && @sight.ammo < ROUNDS_LOW)
 
       # How far it walks for health or rounds by a safe way.
       SAFE_WALK_STEPS = 80
@@ -163,9 +173,12 @@ module Wolf3D
       # Never inside two cells of him, where his hit is 0-63 and not 0-31 (Gunfight::KEEP_AWAY_CELLS).
       GRAB_NEAREST_CELLS = 2
 
+      # With no rounds and none a few steps off, nil: peeking round a corner with an empty gun does
+      # nothing, so the strategy has him, with the knife.
       def fight_while_fetching(target, goal)
         step = grab_step(target) if goal == :scavenge
         return @gunfight.aim_and_fire(target) + @walker.step_or_open_buttons(step) if step
+        return nil if @sight.ammo.zero?
 
         @gunfight.fight_from_corner(target.x, target.y)
       end
@@ -199,11 +212,14 @@ module Wolf3D
       # A DETOUR NEVER CROSSES A ROOM WITH A LIVING MAN IN IT, on the hardest setting, as the safe walk
       # does not (#walk_safely): a life on the fourth floor gave up waiting for a safe way to health, and
       # its ordinary detour to the nearest took it through the room of seven men west of the big room.
+      # Nor a room the floor's own plan closes (FloorPlan.closed_rooms), on any strategy that plays
+      # the floor's plan.
       def detour_avoiding
-        return nil unless @strategy.stand_off?
+        avoided = @closed_rooms
+        avoided += manned_rooms if @strategy.stand_off?
+        return nil if avoided.empty?
 
-        manned = manned_rooms
-        ->(cell) { manned.include?(@level.area(*cell)) }
+        ->(cell) { avoided.include?(@level.area(*cell)) }
       end
 
       # The rooms other than its own with a living man in them.

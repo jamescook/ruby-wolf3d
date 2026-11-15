@@ -21,6 +21,8 @@ module Wolf3D
           hunt_or_travel(target)
         end
 
+        def floor_plan? = true
+
         private
 
         def running_past? = @sight.best_weapon >= Weapons::MACHINE_GUN

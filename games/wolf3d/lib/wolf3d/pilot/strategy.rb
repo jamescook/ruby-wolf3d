@@ -37,6 +37,9 @@ module Wolf3D
       # Does it stop short of a step several men could shoot at (Standoff)?
       def stand_off? = false
 
+      # Does it play a floor's own plan (FloorPlan), where the floor has one?
+      def floor_plan? = false
+
       private
 
       # Out of sight of a man it was fighting, it goes back for him; with no man about, it walks.
