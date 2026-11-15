@@ -19,12 +19,15 @@ module Wolf3D
         @boss_fight = boss_fight
       end
 
-      # One of FloorPlay::TACTICS for this pass. +target+ is Gunfight#target, and +holding_door+
-      # says an Ambush is under way.
-      def choose_tactic(target, holding_door:) = raise NotImplementedError
+      # One of FloorPlay::TACTICS for this pass. +target+ is Gunfight#target, +holding_door+ says an
+      # Ambush is under way, and +standing_off+ that a Standoff is.
+      def choose_tactic(target, holding_door:, standing_off: false) = raise NotImplementedError
 
       # Is +door+, the next step of the way, worth stopping at to shoot whoever comes through?
       def hold_door?(door) = Ambush.worth_holding?(door, @sight, @level)
+
+      # Does it stop short of a step several men could shoot at (Standoff)?
+      def stand_off? = false
 
       private
 

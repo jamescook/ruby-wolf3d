@@ -49,14 +49,21 @@ module Wolf3D
       SCAVENGE_AMMO_BELOW = 60
 
       # One thing to pick up. +number+ is its place in Scenery#pieces, which is how the game says
-      # whether it has been taken.
-      Piece = Data.define(:cell, :kind, :bonus, :number)
+      # whether it has been taken. +amount+ is what it gives, where it gives a number (health).
+      Piece = Data.define(:cell, :kind, :bonus, :number, :amount)
 
       def self.piece_from(scenery_piece, number)
         kind, what = scenery_piece.bonus
+        amount = what if what.is_a?(Integer)
         kind = what if kind == :weapon
-        Piece.new(cell: [scenery_piece.x, scenery_piece.y], kind: kind, bonus: BONUSES.fetch(kind, WORTH_NOTHING), number: number)
+        Piece.new(cell: [scenery_piece.x, scenery_piece.y], kind: kind, bonus: BONUSES.fetch(kind, WORTH_NOTHING),
+                  number: number, amount: amount)
       end
+
+      # HEALTH IS TAKEN ONLY WHERE NONE OF IT IS WASTED: a first aid box is 25, so it waits until 25 are
+      # missing, and at 90 health it is left for later. A piece taken early heals less than it would
+      # have, and a piece left lies there for the walk back, or for the life after a death.
+      def self.health_fits?(piece, sight) = sight.health + piece.amount.to_i <= Pickups::FULL_HEALTH
 
       attr_reader :pieces
 
@@ -82,12 +89,15 @@ module Wolf3D
       def stock?(piece) = piece.bonus.worth_stocking?(@sight)
 
       # Keep to the detour under way, or pick the nearest that pays for the walk. Answers the cell.
-      def choose_detour
+      # +leaving+ says the next stop is the way out: health carries over to the next floor, so before
+      # it goes it walks any distance for health it can take without waste.
+      def choose_detour(leaving: false)
         @detour = nil if @detour == @sight.cell || (@detour && !lying_at?(@detour))
+        @detour = nil if @detour && health_piece_at?(@detour) && !health_wanted_at?(@detour)
         return @detour if @detour
 
         steps = @walker.steps_from_here
-        wanted = detour_limits
+        wanted = detour_limits(leaving)
         @detour = wanted.keys.select { |cell| steps[cell].to_i.between?(1, wanted[cell] - 1) }
                         .min_by { |cell| steps[cell] }
       end
@@ -95,11 +105,25 @@ module Wolf3D
       private
 
       # How far it will walk to each cell worth a detour.
-      def detour_limits
-        wanted = @pieces.select { |piece| !@sight.thing_gone?(piece.number) && piece.bonus.worth_detour?(@sight) }
-                        .to_h { |piece| [piece.cell, piece.bonus.furthest_steps(@sight)] }
+      def detour_limits(leaving)
+        wanted = @pieces.select { |piece| !@sight.thing_gone?(piece.number) && wanted?(piece) }
+                        .to_h { |piece| [piece.cell, furthest_steps(piece, leaving)] }
         wanted.merge!(@sight.drops.to_h { |cell| [cell, SHORT_DETOUR_STEPS] }) if @sight.ammo < SCAVENGE_AMMO_BELOW
         wanted
+      end
+
+      def wanted?(piece) = piece.kind == :health ? self.class.health_fits?(piece, @sight) : piece.bonus.worth_detour?(@sight)
+
+      def furthest_steps(piece, leaving)
+        return ANY_DISTANCE_STEPS if leaving && piece.kind == :health
+
+        piece.bonus.furthest_steps(@sight)
+      end
+
+      def health_piece_at?(cell) = @pieces.any? { |piece| piece.cell == cell && piece.kind == :health }
+
+      def health_wanted_at?(cell)
+        @pieces.any? { |piece| piece.cell == cell && piece.kind == :health && self.class.health_fits?(piece, @sight) }
       end
 
       def lying_at?(cell)

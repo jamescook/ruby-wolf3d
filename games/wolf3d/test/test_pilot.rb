@@ -12,6 +12,7 @@ class TestPilot < Minitest::Test
   Sight = Pilot::Sight
   ROW = 8
   THING = Wolf3D::Scenery::FIRST_CODE
+  GOOD_FOOD = THING + 24
   FIRST_AID = THING + 25
   CLIP = THING + 26
   MACHINE_GUN = THING + 27
@@ -161,6 +162,24 @@ class TestPilot < Minitest::Test
 
     assert_nil detour_on(level, at: [3, 3], health: 75)
     assert_equal [44, 3], detour_on(level, at: [3, 3], health: 65)
+  end
+
+  # NONE OF IT WASTED: a first aid box is 25, so at 90 health it waits, where good food, 10, fits.
+  def test_health_is_a_detour_only_where_all_of_it_heals
+    aid = arena(things: { [6, 3] => FIRST_AID }, player: [3, 3])
+    food = arena(things: { [6, 3] => GOOD_FOOD }, player: [3, 3])
+
+    assert_nil detour_on(aid, at: [3, 3], health: 90)
+    assert_equal [6, 3], detour_on(aid, at: [3, 3], health: 75)
+    assert_equal [6, 3], detour_on(food, at: [3, 3], health: 90)
+  end
+
+  # Health carries over to the next floor, so with the way out next it walks any distance for it.
+  def test_a_player_about_to_leave_walks_any_distance_for_health_that_fits
+    level = arena(side: 48, things: { [44, 3] => FIRST_AID }, player: [3, 3])
+    supplies = supplies_on(level, sight_on(level, at: [3, 3], health: 75))
+
+    assert_equal [44, 3], supplies.choose_detour(leaving: true)
   end
 
   def test_a_one_up_is_always_a_detour_and_a_cross_never

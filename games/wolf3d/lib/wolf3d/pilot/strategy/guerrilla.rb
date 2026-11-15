@@ -3,27 +3,28 @@
 module Wolf3D
   class Pilot
     class Strategy
-      # THE PLAN FOR THE HARDEST SETTING, where there are more men than bullets and a guard's shot
-      # takes up to a quarter of a life.
+      # THE PLAN FOR THE HARDEST SETTING, where a guard's shot at close range takes up to half a life
+      # and a death starts the floor over with the pistol and eight rounds.
       #
-      # ONCE IT HAS A GUN THAT CAN CLEAR A WAY it stops to shoot only at whoever blocks the way or
-      # stands near, and runs past the rest: a moving player is harder to hit (T_Shoot). A boss
-      # has more hit points than peeking from a corner leaves bullets for, so it is held at range
-      # and circled (BossFight#kite).
+      # IT NEVER STANDS IN THE OPEN TO SHOOT AND NEVER RUNS PAST. Every man is fought hit-and-run:
+      # out sideways to a shot, the gun already turned on him behind cover, and back
+      # (Gunfight#fight_from_corner). A step several men could shoot at is not taken; it holds short
+      # of it and draws them out one at a time (Standoff). A boss has more hit points than peeking
+      # from a corner leaves bullets for, so it is held at range and circled (BossFight#kite).
       class Guerrilla < Strategy
-        def choose_tactic(target, holding_door:)
+        def choose_tactic(target, holding_door:, standing_off: false)
           return :kite_boss if @boss_fight.awake?
           return :hold_door if holding_door
-          return hunt_or_travel(target) unless running_past?
-          return :clear_way if target && @gunfight.blocking_way?(target)
-          return :run_past unless target && @gunfight.close_by?(target)
+          return :standoff if standing_off
 
           hunt_or_travel(target)
         end
 
-        private
+        def stand_off? = true
 
-        def running_past? = @sight.best_weapon >= Weapons::MACHINE_GUN
+        # A DOOR WITH TWO MEN BEHIND IT IS HELD, whatever the gun: opened, backed off from, and its men
+        # shot as they come through one at a time, rather than walked into.
+        def hold_door?(door) = Ambush.worth_holding?(door, @sight, @level, least_men: 2, least_gun: Weapons::PISTOL)
       end
     end
   end

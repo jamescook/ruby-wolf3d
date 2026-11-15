@@ -29,13 +29,14 @@ module Wolf3D
       WALK_INTO_FIGHT_VIEW_UNITS = Walker::WALK_WITHIN_VIEW_UNITS / 2
 
       # OUT FOR THIRTY-FIVE PASSES IN EVERY FIFTY-FIVE, once it has been hurt at all, and it looks
-      # this far for a corner. It never picks a cell this close to the man, for he stops you walking
-      # there.
+      # this far for a corner. It never picks a cell this close to the man: a guard's shot does
+      # more the nearer he stands (T_Shoot), and at a cell or so a hit took 30 to 40 of a full life on
+      # the fourth floor of the hardest setting.
       PEEK_PASSES = 55
       PEEK_OUT_PASSES = 35
       PEEK_FROM_HEALTH = 90
       PEEK_STEPS = 5
-      PEEK_NEAREST_CELLS = 1.6
+      PEEK_NEAREST_CELLS = 2.5
 
       # How long a man who stepped out of sight stays where it thinks he is.
       REMEMBER_PASSES = 120
@@ -101,12 +102,13 @@ module Wolf3D
 
       # HIT AND RUN. Out sideways to shoot and back in when hurt, the gun on him while it can see
       # him. With a wall between them the view stays on the spot it last saw him or was told of,
-      # and never follows him through the wall.
-      def fight_from_corner(x, y)
+      # and never follows him through the wall. +within+ is how many steps out it goes, and
+      # +avoiding+ answers yes for cells it will not step into (Standoff: where several could shoot).
+      def fight_from_corner(x, y, within: PEEK_STEPS, avoiding: nil)
         @fight_passes += 1
         in_his_sight = @sight.clear_line_to?(x, y)
         hiding = @sight.health < PEEK_FROM_HEALTH && (@sight.pass % PEEK_PASSES) >= PEEK_OUT_PASSES
-        return hiding ? [] : step_into_sight(x, y) unless in_his_sight
+        return hiding ? [] : step_into_sight(x, y, within, avoiding) unless in_his_sight
 
         error = @sight.view_error_to(x, y)
         tolerance = @sight.aim_tolerance(@sight.distance_to(x, y))
@@ -115,7 +117,30 @@ module Wolf3D
         hiding ? buttons + step_into_cover(x, y) : buttons
       end
 
+      # A ROUND FIRED TO BE HEARD, which calls every man in a room joined to this one (wl_state.cpp,
+      # SightPlayer, madenoise). With the pistol: every gun spends the same rounds, but a tap of the
+      # pistol is one round where the chain gun fires again on its way back, two (Weapons). The
+      # select button steps through the guns and swaps at once, so it steps to the pistol first.
+      # It never spends below WAKE_KEEPS_ROUNDS, which are for the men who come.
+      WAKE_KEEPS_ROUNDS = 30
+
+      def wake_shot
+        return [] unless @sight.ammo > WAKE_KEEPS_ROUNDS
+        return swap_to(Weapons::PISTOL) unless @sight.weapon == Weapons::PISTOL
+
+        @sight.trigger_down? ? [:b] : []
+      end
+
+      # Back to the best gun it has, a press at a time, for a man in sight.
+      def best_gun_buttons
+        return [] if @sight.ammo.zero? || @sight.weapon == @sight.best_weapon
+
+        swap_to(@sight.best_weapon)
+      end
+
       private
+
+      def swap_to(gun) = @sight.weapon != gun && @sight.press_at_intervals? ? [:select] : []
 
       def start_ignoring_men_after_futile_fight
         total = @sight.men.sum(&:hit_points)
@@ -153,12 +178,13 @@ module Wolf3D
 
       # A MAN WHO SEES YOU TAKES A MOMENT TO SHOOT, and so does turning. So it turns behind cover, and
       # steps out sideways only once the gun is on the spot: the first pass he is in line is a shot.
-      def step_into_sight(x, y)
+      def step_into_sight(x, y, within, avoiding)
         error = @sight.view_error_to(x, y)
         tolerance = @sight.aim_tolerance(@sight.distance_to(x, y))
         return @sight.turn_buttons(error, tolerance) if error.abs > tolerance
 
-        first_step = first_step_to_line(x, y, wants_line: true) || @walker.set_path_to([x.floor, y.floor])
+        first_step = first_step_to_line(x, y, wants_line: true, within: within, avoiding: avoiding)
+        first_step ||= @walker.set_path_to([x.floor, y.floor]) unless avoiding
         return [] unless first_step
 
         buttons = @walker.step_or_open_buttons(first_step)
@@ -178,9 +204,10 @@ module Wolf3D
       end
 
       # The first step to the nearest cell that has a line to him, or has none.
-      def first_step_to_line(x, y, wants_line:)
+      def first_step_to_line(x, y, wants_line:, within: PEEK_STEPS, avoiding: nil)
         beside_him = ->((cell_x, cell_y)) { Math.hypot(cell_x + 0.5 - x, cell_y + 0.5 - y) < PEEK_NEAREST_CELLS }
-        @walker.first_step_towards_nearest(within: PEEK_STEPS, avoiding: beside_him) do |cell|
+        shunned = avoiding ? ->(cell) { beside_him.call(cell) || avoiding.call(cell) } : beside_him
+        @walker.first_step_towards_nearest(within: within, avoiding: shunned) do |cell|
           @sight.clear_line?(cell[0] + 0.5, cell[1] + 0.5, x, y) == wants_line
         end
       end

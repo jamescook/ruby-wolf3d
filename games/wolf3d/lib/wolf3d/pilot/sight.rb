@@ -91,6 +91,9 @@ module Wolf3D
       # Has this door started to open at all?
       def door_ajar?(cell) = @doors_open[@door_numbers.fetch(cell)].positive?
 
+      # Is +cell+ a doorway? (Standoff counts one by who is beyond it, not by who can see it shut.)
+      def door?((x, y)) = @level.door?(x, y)
+
       # How far `view` is from pointing at a place, the short way round.
       def view_error_to(x, y)
         wanted = (Math.atan2(y - @y, x - @x) / (2 * Math::PI) * VIEW_UNITS_PER_TURN).round

@@ -4,7 +4,8 @@
 # the way to run it, and says which copy to read. WOLF3D_PILOT_FLOORS stops it after that many floors,
 # and WOLF3D_PILOT_DIFFICULTY picks the row of the difficulty screen, counted from nought.
 # WOLF3D_PILOT_RUN_LOG names a file for Wolf3D::Pilot::RunLog, and WOLF3D_PILOT_SEED goes on its
-# first line.
+# first line. WOLF3D_PILOT_FIRST_FLOOR is the map the cartridge starts on, counted from nought, for a
+# cartridge built to start later; WOLF3D_PILOT_ONE_LIFE ends the run at the first death.
 
 #
 # It does not require the game. `vblank play` loads this file first and the game file after, and a
@@ -23,7 +24,9 @@ pilot = nil
 pilot_buttons = lambda do |game|
   pilot ||= begin
     run_log = (Wolf3D::Pilot::RunLog.new(File.open(run_log_path, "w"), about: { seed: ENV.fetch("WOLF3D_PILOT_SEED", nil) }) if run_log_path)
-    Wolf3D::Pilot.new(Wolf3D.maps, difficulty: ENV.fetch("WOLF3D_PILOT_DIFFICULTY", "0").to_i, run_log: run_log)
+    Wolf3D::Pilot.new(Wolf3D.maps, difficulty: ENV.fetch("WOLF3D_PILOT_DIFFICULTY", "0").to_i, run_log: run_log,
+                                   first_floor: ENV.fetch("WOLF3D_PILOT_FIRST_FLOOR", "0").to_i,
+                                   one_life: ENV.key?("WOLF3D_PILOT_ONE_LIFE"))
   end
   pilot.buttons_for(game)
 end

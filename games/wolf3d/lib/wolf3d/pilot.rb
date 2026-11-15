@@ -5,6 +5,8 @@ require_relative "pilot/walker"
 require_relative "pilot/supplies"
 require_relative "pilot/gunfight"
 require_relative "pilot/ambush"
+require_relative "pilot/standoff"
+require_relative "pilot/floor_plan"
 require_relative "pilot/boss_fight"
 require_relative "pilot/secret_plan"
 require_relative "pilot/strategy"
@@ -63,14 +65,19 @@ module Wolf3D
     TABLE_NAME = "BJ"
     NAME_PRESSES = (TABLE_NAME.chars.flat_map { |letter| ([:up] * HighScores::ALPHABET.index(letter)) + [:right] } + [:a]).freeze
 
-    # +maps+ are the floors of the copy on the cartridge, in the order they are played.
-    # +difficulty+ is the row of the difficulty screen, counted from nought. +log+ is told each floor
-    # that starts and each death. +run_log+, a RunLog, is told everything that happens in play.
-    def initialize(maps, difficulty: 0, log: $stderr, run_log: nil)
+    # +maps+ are the floors of the copy, in the order they are played. +first_floor+ is the place in
+    # them of the cartridge's first floor, for a cartridge built to start later (WOLF3D_FROM): the game
+    # counts its floors from the one it starts on. +difficulty+ is the row of the difficulty screen,
+    # counted from nought. +log+ is told each floor that starts and each death. +run_log+, a RunLog, is
+    # told everything that happens in play. +one_life+ ends the run at the first death, for trying one
+    # floor over and over.
+    def initialize(maps, difficulty: 0, log: $stderr, run_log: nil, first_floor: 0, one_life: false)
       @difficulty = difficulty
       @log = log
       @run_log = run_log
-      @levels = Array.new(maps.count) { |n| maps[n] }
+      @one_life = one_life
+      @first_floor = first_floor
+      @levels = (first_floor...maps.count).map { |n| maps[n] }
       @reports = @levels.map { |level| FloorReport.new(level) }
       @scenery = @levels.map { |level| Scenery.new(level) }
       @frame = 0
@@ -92,10 +99,13 @@ module Wolf3D
 
       floor = game.var(:floor)
       lives = game.var(:lives)
-      if lost?(game)
+      if lost?(game) || (@one_life && @lives && lives < @lives)
         finish_run(won: false)
-        raise Lost, "The pilot lost its last life on floor #{floor + 1}, on frame #{@frame}."
+        raise Lost, "The pilot lost its last life on floor #{floor + 1 + @first_floor}, on frame #{@frame}."
       end
+      return finish_run(won: true) if @one_life && floor_started_over?(game, lives)
+
+      watch_for_stuck(game, floor)
 
       # Dying puts the floor back as it was, and a life won by score or by a pickup changes nothing.
       if floor != @floor || lives < @lives
@@ -103,7 +113,7 @@ module Wolf3D
         begin_floor(floor)
       end
       @lives = lives
-      @run_log&.record(game, floor: floor, level: @levels.fetch(floor), report: @reports.fetch(floor), frame: @frame,
+      @run_log&.record(game, floor: floor + @first_floor, level: @levels.fetch(floor), report: @reports.fetch(floor), frame: @frame,
                              tactic: @floor_play.tactic, difficulty: @difficulty)
       return [] if game.var(:health) <= 0
       return @buttons unless advance_pass(game)
@@ -138,6 +148,37 @@ module Wolf3D
       @run_log&.finish(won: won, frame: @frame) unless @finished
       @finished = true
       :done
+    end
+
+    # A CARTRIDGE OF ONE FLOOR STARTS IT AGAIN when its lift is pulled, with no screen between and the
+    # floor's number the same, so the only sign is the player back at the start in one jump. With no
+    # life lost that is the floor finished.
+    FLOOR_START_JUMP_CELLS = 3
+
+    def floor_started_over?(game, lives)
+      at = [game.var(:px).to_f, game.var(:py).to_f]
+      jumped = @last_at && @lives == lives && ((at[0] - @last_at[0]).abs + (at[1] - @last_at[1]).abs) > FLOOR_START_JUMP_CELLS
+      @last_at = at
+      jumped
+    end
+
+    # A WATCHDOG. Two minutes of play in which nothing the run could be waiting for changes, not the
+    # cell it stands in, its health or its rounds, nor any man's hit points, is a pilot stuck, and the
+    # run ends there saying so rather than playing on to the floor's frame limit.
+    STUCK_FRAMES = 2 * 60 * 60
+
+    def watch_for_stuck(game, floor)
+      now = [game.var(:px).to_i, game.var(:py).to_i, game.var(:health), game.var(:ammo), @floor_play&.men_hit_points]
+      if now != @unchanged
+        @unchanged = now
+        @unchanged_since = @frame
+      end
+      return if @frame - @unchanged_since < STUCK_FRAMES
+
+      @run_log&.stuck(floor: floor + @first_floor, frame: @frame, tactic: @floor_play&.tactic)
+      finish_run(won: false)
+      raise Lost, "The pilot was stuck on floor #{floor + 1 + @first_floor} at #{now[0]},#{now[1]}, " \
+                  "#{@floor_play&.tactic}, for two minutes to frame #{@frame}."
     end
 
     # A won game ends through the same flag as a lost one.
@@ -182,9 +223,9 @@ module Wolf3D
     def report_floor(game, floor, lives)
       lives_left = lives == 1 ? "1 life" : "#{lives} lives"
       @log.puts(if floor == @floor
-                  "BJ died on floor #{floor + 1}: #{lives_left} left"
+                  "BJ died on floor #{floor + 1 + @first_floor}: #{lives_left} left"
                 else
-                  "floor #{floor + 1} starts: #{lives_left}, health #{game.var(:health)}, ammo #{game.var(:ammo)}"
+                  "floor #{floor + 1 + @first_floor} starts: #{lives_left}, health #{game.var(:health)}, ammo #{game.var(:ammo)}"
                 end)
     end
 

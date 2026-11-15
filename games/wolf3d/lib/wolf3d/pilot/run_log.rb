@@ -46,10 +46,18 @@ module Wolf3D
         start_floor(game, level, sight, lives) if floor + 1 != @floor_started || lives < @lives
         @lives = lives
         @sight = sight
+        note_status(sight, tactic)
+        note_standoff(sight, tactic)
         @tactic = tactic
         note_health(sight)
         note_shots(sight)
         note_kills(sight)
+      end
+
+      # The watchdog found it stuck (Pilot#watch_for_stuck).
+      def stuck(floor:, frame:, tactic:)
+        write(event: :stuck, floor: floor, frame: frame, tactic: tactic, at: @sight && [@sight.x.round(1), @sight.y.round(1)],
+              health: @sight&.health, ammo: @sight&.ammo)
       end
 
       # The run is over: +won+ or not.
@@ -100,6 +108,27 @@ module Wolf3D
       end
 
       def men_with_line(sight) = sight.men.select { |man| sight.clear_line_to?(man.x, man.y) }
+
+      # +status+ every STATUS_FRAMES: what it is doing, where, and its health, so a watcher can tell a
+      # quiet stretch of play from a run that has stopped, and a pilot stuck in one place shows as one.
+      STATUS_FRAMES = 300
+
+      def note_status(sight, tactic)
+        return unless (@frame % STATUS_FRAMES).zero?
+
+        write(event: :status, floor: @floor, frame: @frame, tactic: tactic, at: [sight.x.round(1), sight.y.round(1)],
+              health: sight.health, ammo: sight.ammo)
+      end
+
+      # +hold+ when a Standoff begins and +go_on+ when it ends, so a quiet stretch of holding reads as
+      # one, not as a run that stopped.
+      def note_standoff(sight, tactic)
+        holding = tactic == :standoff
+        return if holding == (@tactic == :standoff)
+
+        write(event: holding ? :hold : :go_on, floor: @floor, frame: @frame, at: [sight.x.round(1), sight.y.round(1)],
+              health: sight.health)
+      end
 
       # The nearest man with a line to BJ is the likeliest to have fired. With nobody in line, the
       # nearest man at all, marked +no_line+: the pilot's line and the game's disagree about him.

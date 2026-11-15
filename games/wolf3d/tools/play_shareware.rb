@@ -16,6 +16,14 @@
 #   ruby tools/play_shareware.rb --verbose           if BJ loses his last life, shows all the output
 #   ruby tools/play_shareware.rb --run-log run.jsonl writes what happened in play there, one JSON
 #                                                    line an event. tools/pilot_hot_spots.rb sums them
+#   ruby tools/play_shareware.rb --from 4            floor 4 alone, on a cartridge built to start there
+#   ruby tools/play_shareware.rb --armed chain_gun   starts with that gun (WOLF3D_ARMED's words)
+#   ruby tools/play_shareware.rb --ammo 99           starts with that many rounds
+#   ruby tools/play_shareware.rb --one-life          the run ends at the first death
+#
+# --from, --armed and --ammo together try one floor as the bot reaches it, over and over:
+#
+#   ruby tools/play_shareware.rb --on logic --difficulty hard --from 4 --armed chain_gun --ammo 99 --one-life
 #
 # --on logic is the rules alone, with no picture, no sound and no tape, so it takes neither --window
 # nor --repeat.
@@ -47,6 +55,10 @@ OptionParser.new do |parser|
   parser.on("--music") { options[:music] = true }
   parser.on("--verbose") { options[:verbose] = true }
   parser.on("--run-log PATH") { |path| options[:run_log] = File.expand_path(path) }
+  parser.on("--from N", Integer) { |n| options[:from] = n }
+  parser.on("--armed WEAPON") { |weapon| options[:armed] = weapon }
+  parser.on("--ammo N", Integer) { |n| options[:ammo] = n }
+  parser.on("--one-life") { options[:one_life] = true }
 end.parse!
 
 # What cannot go together is refused here, before a minute goes on the build.
@@ -58,7 +70,10 @@ if options[:window] && options[:repeat]
 end
 
 ENV["WOLF3D_COPY"] = "shareware"
+options[:floors] = 1 if options[:from]
 ENV["WOLF3D_PILOT_FLOORS"] = options[:floors].to_s if options[:floors]
+ENV["WOLF3D_PILOT_FIRST_FLOOR"] = (options[:from] - 1).to_s if options[:from]
+ENV["WOLF3D_PILOT_ONE_LIFE"] = "1" if options[:one_life]
 require_relative "../lib/wolf3d"
 
 names = Wolf3D::Pilot::DIFFICULTY_NAMES
@@ -81,7 +96,9 @@ Dir.chdir(File.expand_path("..", __dir__))
 FileUtils.mkdir_p(File.dirname(options[:tape]))
 
 play = %w[bundle exec vblank run wolf3d.rb]
-seed = ["--set", "seed=#{options[:seed]}", *("music=on" if options[:music])]
+seed = ["--set", "seed=#{options[:seed]}", *("music=on" if options[:music]),
+        *(["from=#{options[:from] - 1}", "floors=1"] if options[:from]),
+        *("armed=#{options[:armed]}" if options[:armed]), *("ammo=#{options[:ammo]}" if options[:ammo])]
 way = ["--on", options[:on]]
 run = play + ["--script", "tools/shareware_playthrough.rb"] + way
 run << (options[:window] ? "--window" : "--no-window")
@@ -129,7 +146,7 @@ play_showing_report = lambda do |command, building:, playing:|
     waiting.kill
     thread.value
   end
-  lost_run = said[/The pilot lost its last life on floor \d+, on frame \d+\./]
+  lost_run = said[/The pilot lost its last life on floor \d+, on frame \d+\.|The pilot was stuck [^\n]*/]
   puts said if !status.success? && (lost_run.nil? || options[:verbose])
   status
 end

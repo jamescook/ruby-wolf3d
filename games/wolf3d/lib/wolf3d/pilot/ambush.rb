@@ -18,15 +18,16 @@ module Wolf3D
       # IS THE ROOM BEHIND THIS DOOR FULL, with a gun to meet it? Only the men in the room on the
       # far side count, by the map's own room numbers (Level#area). Men around the door on its
       # near side are in the room with BJ, and holding the door would have him stand among them
-      # with his gun on the empty side.
-      def self.worth_holding?(door, sight, level)
-        return false unless sight.best_weapon >= Weapons::CHAIN_GUN && sight.ammo >= LEAST_ROUNDS
+      # with his gun on the empty side. +least_men+ and +least_gun+ are how full and with what; the
+      # hardest setting holds a door with two men behind it and any gun (Strategy::Guerrilla).
+      def self.worth_holding?(door, sight, level, least_men: LEAST_MEN, least_gun: Weapons::CHAIN_GUN)
+        return false unless sight.best_weapon >= least_gun && sight.ammo >= LEAST_ROUNDS
 
         here = level.area(*sight.cell)
         beyond = FloorReport::STEPS.filter_map { |dx, dy| level.area(door[0] + dx, door[1] + dy) }.uniq - [here]
         sight.men.count do |man|
           beyond.include?(level.area(man.x.floor, man.y.floor)) && Math.hypot(man.x - door[0], man.y - door[1]) < CROWD_CELLS
-        end >= LEAST_MEN
+        end >= least_men
       end
 
       attr_reader :door
