@@ -13,7 +13,7 @@ module Wolf3D
   # its fields. What lives here is the shape of a slot, how wide each field is, where every guard
   # of every floor started, and putting a floor's guards back when it starts.
   class GuardPool
-    game_variables :first, :count, :boot_counts, saved: false
+    game_variables :first, :count, :kill_total, :killed_at_start, saved: false
 
     # HOW BIG EACH OF A GUARD'S FIELDS REALLY NEEDS TO BE. A pool is one list per field and a
     # slot is a whole 32-bit number unless it is told otherwise, so left alone a guard takes four
@@ -101,10 +101,12 @@ module Wolf3D
     # guard it can ever hold; the ones a game set this way does not have are walked over and
     # never spawned, so they cost this routine one comparison each and the frame nothing.
     #
-    # +counts+ is a Hash, so that this reaches the variables in it. Its :slot is working room the
-    # view already has, borrowed for the length of this, and its :kill_total is the floor's count of
-    # men to kill, which this is what fills. Its :kills is the count of those already dead.
-    def refill(counts)
+    # Two counts come out of this, both read once it has run. #kill_total is the floor's count of
+    # men to kill, which this is what fills. #killed_at_start is how many of them are already dead
+    # as the floor starts (Enemy#killed_from_start?).
+    attr_reader :kill_total, :killed_at_start
+
+    def refill
       @pool.each(&:remove)
       # EACH ONE WHO STANDS UP IS ONE MORE TO KILL, which is the floor's kill total: the original
       # adds one in every Spawn (wl_act2.cpp).
@@ -112,19 +114,19 @@ module Wolf3D
       # ...AND WHICH PASS HE THINKS ON is counted the same way, over the guards who really stand
       # up and not over the slots walked — otherwise an easier game, which spawns from scattered
       # slots, could land most of its floor on the same pass and pay for it twice over on that one.
-      counts[:kill_total] = 0
+      @kill_total = 0
+      @killed_at_start = 0
       @b.repeat(@count) do |n|
-        counts[:slot] = @first + n
-        if @difficulty >= @home_from[counts[:slot]]
-          at = counts[:slot]
-          @pool.spawn x: @home_x[at], y: @home_y[at],
-                      dir: @home_dir[at],
-                      state: @home_state[at], ticks: @home_ticks[at],
-                      hp: @hit_points[@home_tough[at] + @difficulty],
+        slot = @first + n
+        if @difficulty >= @home_from[slot]
+          @pool.spawn x: @home_x[slot], y: @home_y[slot],
+                      dir: @home_dir[slot],
+                      state: @home_state[slot], ticks: @home_ticks[slot],
+                      hp: @hit_points[@home_tough[slot] + @difficulty],
                       wait: 0, togo: 0.0, shown: 0, awake: 0, dropped: 0,
-                      ambush: @home_ambush[at], noticed: 0, door: 0, turn: counts[:kill_total] % 2
-          counts[:kill_total] += @home_counted[at]
-          counts[:kills] += @home_killed[at]
+                      ambush: @home_ambush[slot], noticed: 0, door: 0, turn: @kill_total % 2
+          @kill_total += @home_counted[slot]
+          @killed_at_start += @home_killed[slot]
         end
       end
     end
@@ -137,6 +139,8 @@ module Wolf3D
       # been STARTED — the game simply begins on the first one.
       @first = @tables.run_start(:guards, 0)
       @count = @tables.fetch_floor_value(:guards, 0)
+      @kill_total = 0
+      @killed_at_start = 0
 
       # +dropped+ is whether he is lying beside the clip of ammunition he left when he fell. It is
       # a field of his rather than a place of its own because where the clip lies is where he
@@ -195,12 +199,9 @@ module Wolf3D
     # ...OR, WHERE THE BUILD DOES NOT KNOW THEM (a whole build, whose floors are read from the pack
     # after it is built), the first floor's guards stood up from the tables at power-on, as #refill
     # stands up every later floor's. This is written where the pool is declared, before the game
-    # loop, which runs once. The counts it keeps are its own: the floor's tally is set when play
+    # loop, which runs once. The counts it leaves are not read: the floor's tally is set when play
     # starts.
-    def stand_up_first_floor_from_tables
-      @boot_counts = { slot: 0, kill_total: 0, kills: 0 }
-      refill(@boot_counts)
-    end
+    def stand_up_first_floor_from_tables = refill
 
     # WHERE EVERY GUARD STARTED, so a floor can be started again. All of it is settled while the
     # cartridge is built and none of it ever changes, so it lives in the cartridge — the same

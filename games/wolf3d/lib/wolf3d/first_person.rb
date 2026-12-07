@@ -355,7 +355,11 @@ module Wolf3D
       shut_every_door
       put_secret_walls_back
       @pickups&.restore_pieces
-      @guard_pool&.refill(slot: @slot, kill_total: @kill_total, kills: @player.kills)
+      if @guard_pool
+        @guard_pool.refill
+        @kill_total = @guard_pool.kill_total
+        @player.kills += @guard_pool.killed_at_start
+      end
       @mind&.thrown&.clear
       @cam&.start_again
       @march&.start_again
