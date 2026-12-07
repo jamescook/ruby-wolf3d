@@ -98,11 +98,11 @@ module Wolf3D
 
     # WHERE AN ADLIB EFFECT SITS IN THE LIST, for a table to hold. One this copy does not hold lands
     # past the end, and a number naming no effect plays nothing.
-    def adlib_number(name) = @adlib_names.index(name) || @adlib_names.length
+    def adlib_number(name) = @adlib_number[name] || @adlib_number.length
 
     # ...and the effect itself, by name, and by a number the game read from a table.
     def play_adlib_named(name)
-      play_adlib_number(adlib_number(name)) if @adlib_names.include?(name)
+      play_adlib_number(adlib_number(name)) if @adlib_number[name]
     end
 
     def play_adlib_number(number)
@@ -140,7 +140,7 @@ module Wolf3D
     def voice(chunk)
       return @voice_count + 1 if chunk == :a_scream
 
-      @held_voices.index(chunk) || @voice_count
+      @voice_number[chunk] || @voice_count
     end
 
     # THE ONE A TABLE NAMED, which is how a state number picks what is heard without a test per kind.
@@ -168,7 +168,7 @@ module Wolf3D
     # A number written into the game has to name a sound the list holds, so one this copy lacks is
     # not asked for at all.
     def say_chunk(chunk)
-      say(voice(chunk)) if @held_voices.include?(chunk)
+      say(voice(chunk)) if @voice_number[chunk]
     end
 
     def door_opens = retrigger(DOOR_OPENS)
@@ -214,9 +214,9 @@ module Wolf3D
 
     def declare
       @clips = {}
-      @held_voices = []
+      @voice_number = {}
       @voice_count = 0
-      @adlib_names = []
+      @adlib_number = {}
       declare_adlib_effects
       @recordings.select_held_sounds(WANTED.uniq).each do |chunk|
         @clips[chunk] = @recordings.declare_sound_sample(:"sound_#{chunk}", chunk)
@@ -241,7 +241,7 @@ module Wolf3D
       held = @recordings.select_held_effects(ADLIB_EFFECT_NUMBERS)
       return if held.empty?
 
-      @adlib_names = held.keys
+      @adlib_number = held.keys.each_with_index.to_h
       @b.enable_sound
       @adlib_effects = @b.sound_effects :adlib, held.values.map { |number| adlib_score(number) }
       @adlib_frames = @recordings.declare_adlib_frames_table(:adlib_frames, held.values)
@@ -259,7 +259,7 @@ module Wolf3D
     def start_adlib_if_allowed
       @adlib_priority_asked = @adlib_priorities[@adlib_asked]
       TALLY_EFFECTS.each do |name|
-        @adlib_priority_asked = TALLY_PRIORITY if @adlib_names.include?(name) && @adlib_asked == adlib_number(name)
+        @adlib_priority_asked = TALLY_PRIORITY if @adlib_number[name] && @adlib_asked == adlib_number(name)
       end
       if @adlib_frames_left == 0 || @adlib_priority_asked >= @adlib_priority_sounding
         @adlib_effects.play @adlib_asked
@@ -287,11 +287,12 @@ module Wolf3D
     # number and a kind costs a column rather than a test. Like the screams, these are heard over
     # each other, and a cartridge pays only for the recordings of who is on it.
     def declare_voices
-      @held_voices = @recordings.select_held_sounds(voices_wanted)
-      @voice_count = @held_voices.length
-      return if @held_voices.empty?
+      held = @recordings.select_held_sounds(voices_wanted)
+      @voice_number = held.each_with_index.to_h
+      @voice_count = held.length
+      return if held.empty?
 
-      @voices = @b.sound_effects :voices, @held_voices.map { |chunk| recording_as_effect(chunk) }
+      @voices = @b.sound_effects :voices, held.map { |chunk| recording_as_effect(chunk) }
     end
 
     def voices_wanted
