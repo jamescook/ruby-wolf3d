@@ -158,7 +158,7 @@ module Wolf3D
       @far = 0.0
       @done = 0
 
-      @picture = b.keep_showing(:death_cam_words) { paint }
+      @picture = b.redraw_on_change(:death_cam_words) { paint }
       @dots = Fizzle.new(build: b, colour: Palette.game[GROUND])
       b.func(:death_cam_fizzle) { @dots.scatter_dots }
       b.func(:wait_death_cam, fast: false) { wait }
@@ -196,7 +196,7 @@ module Wolf3D
     end
 
     def paint
-      @b.dma_fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, Palette.game[GROUND]
+      @b.fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, Palette.game[GROUND]
       @lettering.write FIRST_LINE, @lettering.centred(FIRST_LINE), FIRST_Y
       @lettering.write SECOND_LINE, @lettering.centred(SECOND_LINE), SECOND_Y
     end

@@ -37,8 +37,9 @@ module Wolf3DTest
   class RestartCountingWorld
     attr_writer :lives
 
-    def initialize(restarts:, dying:)
-      @restarts = restarts
+    # The counter is the world's own, so the count it keeps is the one a test reads as :restarts.
+    def initialize(build:, dying:)
+      @restarts = build.var :restarts, 0
       @dying = dying
     end
 

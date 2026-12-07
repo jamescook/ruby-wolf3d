@@ -94,8 +94,8 @@ module Wolf3D
       @code = 0
       declare_articles
       @episode_of = b.table :article_episode, @floors.map { |f| f.index / Floors::PER_EPISODE }, width: :byte
-      @summary = b.keep_showing(:episode_summary) { paint_summary }
-      @page_picture = b.keep_showing(:article_page) { paint_page }
+      @summary = b.redraw_on_change(:episode_summary) { paint_summary }
+      @page_picture = b.redraw_on_change(:article_page) { paint_page }
       b.func(:add_up_episode, fast: false) { add_up }
     end
 

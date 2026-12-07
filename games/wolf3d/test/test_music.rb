@@ -22,8 +22,9 @@ class TestMusic < Minitest::Test
   def game_with(setting:, tracks: HeldTracks.new(Music::GETTHEM, Music::SEARCHN))
     VBlank.game("MUSIC", consoles: %i[gba]) do
       enable_sound
-      sound = var(:sound_setting, setting)
-      music = Music.new(build: self, recordings: Wolf3D::Recordings::Baked.new(self, music: tracks), floors: [Floor.new(0), Floor.new(1)], setting: sound)
+      settings = Wolf3D::Settings.new(sound: setting)
+      music = Music.new(build: self, recordings: Wolf3D::Recordings::Baked.new(self, music: tracks), floors: [Floor.new(0), Floor.new(1)],
+                        settings: settings)
       frame = var(:_frame, 0)
       floor = var(:_floor_now, 0)
       game_loop do

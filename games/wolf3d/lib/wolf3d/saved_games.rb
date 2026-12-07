@@ -35,6 +35,10 @@ module Wolf3D
       # out what is not there.
       left_out = LastingState::LEFT_OUT.keys
       left_out -= [:random_numbers] if floors.no_floor_has?(:guards)
+      # What the slot list shows is read out of the save every pass (refresh_labels), so no save
+      # needs to keep it. `saved: false` above marks these too, and VBlank does not yet read that
+      # mark for an Array kept as a list, so they are named here as well.
+      left_out += %i[saved_games_labels saved_games_episodes saved_games_numbers]
       @b.saves_keep_everything except: left_out
       @episode_of = @b.table :save_episode, floors.map { |f| (f.index / Floors::PER_EPISODE) + 1 }, width: :byte
       @number_of = @b.table :save_floor_number, floors.map { |f| (f.index % Floors::PER_EPISODE) + 1 }, width: :byte

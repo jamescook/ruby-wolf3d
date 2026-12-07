@@ -85,13 +85,13 @@ module Wolf3D
                                     no_bonus: 47, percent100: 48 })
 
     # +recordings+ is where the sounds come from (Recordings), or nil on a build with no data, which
-    # makes every one of these do nothing. +switch+ is a variable that is nought while sound is off —
-    # the menu's own SOUND row moves it — or nil on a cartridge with no way to turn sound off, and then
-    # nothing is tested. +kinds+ names who is on this cartridge to be heard.
-    def initialize(build:, recordings: nil, switch: nil, kinds: [:guard])
+    # makes every one of these do nothing. +settings+ holds the SOUND row the menus move (Settings),
+    # or is nil on a cartridge with no way to turn sound off, and then nothing is tested. +kinds+
+    # names who is on this cartridge to be heard.
+    def initialize(build:, recordings: nil, settings: nil, kinds: [:guard])
       @b = build
       @recordings = recordings || Recordings::Baked.new(build)
-      @switch = switch
+      @settings = settings
       @kinds = kinds
       declare
     end
@@ -193,9 +193,9 @@ module Wolf3D
     # EVERY SOUND GOES THROUGH HERE, so the one row on the menu that turns sound off turns off
     # all of it. A cartridge with no such row has nothing to test and simply plays.
     def when_sound_is_on
-      return yield if @switch.nil?
+      return yield if @settings.nil?
 
-      yield if @switch != Music::OFF
+      yield if @settings.sound != Music::OFF
     end
 
     # Every chunk this game plays as a sample. Named for the moment rather than the number, so a

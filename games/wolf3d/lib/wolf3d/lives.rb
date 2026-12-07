@@ -155,10 +155,10 @@ module Wolf3D
       @ended = 0
       @lasting.keep @ended
 
-      # The words, put up when the game ends and then left there. `keep_showing` decides how
+      # The words, put up when the game ends and then left there. `redraw_on_change` decides how
       # many paints that takes: this game draws on a tear-free screen, where a picture painted
       # a single time reaches only half the frames.
-      @words = @b.keep_showing(:game_over) { paint }
+      @words = @b.redraw_on_change(:game_over) { paint }
 
       @b.func(:after_death, fast: false) { count_death }
     end

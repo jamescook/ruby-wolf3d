@@ -47,7 +47,7 @@ class TestDying < Minitest::Test
         # of them — so it goes on twice, and only then is the player struck.
         if settling < 2
           clear_screen GROUND
-          dma_fill_rect 0, FP::VIEW_H, FP::ACROSS, Wolf3D::StatusBar::HEIGHT, BAR
+          fill_rect 0, FP::VIEW_H, FP::ACROSS, Wolf3D::StatusBar::HEIGHT, BAR
           settling += 1
         elsif !game
           dying.struck_by(killer)

@@ -187,7 +187,7 @@ The game has three layers, and they load in that order (see `games/wolf3d/lib/wo
 - **A part of the game is a plain class constructed inside the build block**, taking `build:`
   and whatever it needs, with an `update` the game loop calls. That is the framework's
   multi-file pattern; it is why these files are ordinary Ruby objects and not DSL blocks.
-- **A picture the game draws again only when it changes** goes through `keep_showing`, which
+- **A picture the game draws again only when it changes** goes through `redraw_on_change`, which
   the tear-free screen makes necessary: it keeps two pictures, so a single paint reaches one
   of them and the figure flickers between old and new.
 
@@ -245,4 +245,4 @@ What the verbs do is VBlank's to document (`.claude/rules/shared/games.md`). The
 
 - `flip` (not `negate`) for reversing direction.
 - Underscore prefix (`_ray_x`) for scratch/temp variables.
-- `func` for subroutines, `scene` for game states, `case_var` for dispatch.
+- `func` for subroutines, `scene` for game states, `call hash, number: var` for dispatch.

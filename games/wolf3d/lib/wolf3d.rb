@@ -97,6 +97,8 @@ VBlank.require_game_file "wolf3d/recordings"
 # ...and the one choice between baking and the pack, which hands each part its own of those.
 VBlank.require_game_file "wolf3d/source"
 require_relative "wolf3d/lasting_state"
+# What the player set in the menus, which the sounds, the music and the high scores read too.
+VBlank.require_game_file "wolf3d/settings"
 VBlank.require_game_file "wolf3d/player"
 VBlank.require_game_file "wolf3d/guard_pool"
 # ...and two small things the rest of the game tells: the screen, about a hit or a pickup, and the
@@ -371,9 +373,6 @@ module Wolf3D
     # torn one.
     screen :bitmap, tear_free: true
 
-    # What the sound row of the menus is set to (see below).
-    game_variables :sound_setting
-
     # THE BUILD'S SETTINGS, every one asked here at the top: the framework treats a setting the
     # game never asks for as a misspelling, and a build with no copy of the game to read would
     # otherwise ask for none of them. See DIALS for what each one means.
@@ -427,10 +426,9 @@ module Wolf3D
       # THE SOUNDS AND THE MUSIC, which the view and the menus both play.
       recordings = source.recordings(self)
       # WHAT THE SOUND ROW IS SET TO, which every one of the game's sounds and songs is played
-      # under. Declared here rather than inside either of them because both need it and neither
+      # under. Made here rather than inside either of them because both need it and neither
       # owns it. A release with no menu art has no menus to change it, and no setting.
-      @sound_setting = music_on ? Wolf3D::Music::EFFECTS_AND_MUSIC : Wolf3D::Music::EFFECTS_ONLY if menu_art
-      sound_setting = menu_art && @sound_setting
+      settings = (Wolf3D::Settings.new(sound: music_on ? Wolf3D::Music::EFFECTS_AND_MUSIC : Wolf3D::Music::EFFECTS_ONLY) if menu_art)
       # `gun_art` is the pictures of the gun in your hands, and it is asked of the CARTRIDGE
       # rather than of the level: every floor is played holding the same four weapons, where the
       # walls and the things standing in the rooms differ from one floor to the next. Every release
@@ -442,15 +440,15 @@ module Wolf3D
                                      bar_art: source.bar_art,
                                      gun_art: source.gun_art,
                                      lettering: menu_art,
-                                     sound_setting: sound_setting,
+                                     settings: settings,
                                      armed_with: Wolf3D.armed_with(armed),
                                      ammo: Wolf3D.starting_ammo(ammo),
                                      source: source)
       if menu_art
-        music = Wolf3D::Music.new(build: self, recordings: recordings, floors: floors, setting: sound_setting,
+        music = Wolf3D::Music.new(build: self, recordings: recordings, floors: floors, settings: settings,
                                   holding: holding)
         menus = Wolf3D::Menus.new(build: self, view: view, art: menu_art,
-                                  palette: Wolf3D.palette, sound_setting: sound_setting, music: music,
+                                  palette: Wolf3D.palette, settings: settings, music: music,
                                   starting_on: Wolf3D.pick_screen(boot_screen), source: source,
                                   measured_playing: Wolf3D::MEASURING_TAPE)
         game_loop { menus.update }

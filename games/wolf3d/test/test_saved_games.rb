@@ -34,7 +34,7 @@ class TestSavedGames < Minitest::Test
     run = Reference.new.input_each_frame { |f| TO_LOAD_SCREEN.fetch(f, []) }.run(cartridge, frames: 60)
 
     assert_equal Menus::LOADING, run[:menus_screen]
-    assert_equal [0] * Saved::SLOTS, (0...Saved::SLOTS).map { |n| run[:"saved_games_labels_#{n}"] }
+    assert_equal [0] * Saved::SLOTS, run.list(:saved_games_labels)
   end
 
   def test_picking_an_empty_slot_loads_nothing
@@ -59,10 +59,10 @@ class TestSavedGames < Minitest::Test
   def test_a_saved_slot_is_labelled_with_its_episode_and_floor
     run = power_on_and_open_load_screen
 
-    assert_equal 1, run[:saved_games_labels_0]
-    assert_equal 1, run[:saved_games_episodes_0]
-    assert_equal 1, run[:saved_games_numbers_0]
-    assert_equal 0, run[:saved_games_labels_1]
+    assert_equal 1, run.list(:saved_games_labels)[0]
+    assert_equal 1, run.list(:saved_games_episodes)[0]
+    assert_equal 1, run.list(:saved_games_numbers)[0]
+    assert_equal 0, run.list(:saved_games_labels)[1]
   end
 
   def test_a_load_puts_you_back_where_you_saved
@@ -107,11 +107,12 @@ class TestSavedGames < Minitest::Test
     image = Verifier.new(rom, frames: 200, vars: backend.var_addresses, keys: keys).save_image
 
     again = GBA.new
-    second = ROM.assemble(again.lower(cartridge(from: :load)), title: "SAVE")
+    loading = cartridge(from: :load)
+    second = ROM.assemble(again.lower(loading), title: "SAVE", built: again.build_record(loading))
     run = Verifier.new(second, frames: 40, vars: again.var_addresses, save: image)
 
     assert_equal Menus::LOADING, run.var(:menus_screen)
-    assert_equal 1, run.var(:saved_games_labels_0), "the first slot holds a game"
+    assert_equal 1, run.list(:saved_games_labels)[0], "the first slot holds a game"
   end
 
   def test_nothing_is_saved_without_being_asked
@@ -120,7 +121,7 @@ class TestSavedGames < Minitest::Test
     run = Reference.new(save: image).input_each_frame { |f| TO_LOAD_SCREEN.fetch(f, []) }
                    .run(cartridge(from: :notice), frames: 60)
 
-    assert_equal 0, run[:saved_games_labels_0]
+    assert_equal 0, run.list(:saved_games_labels)[0]
   end
 
   private
@@ -164,8 +165,8 @@ class TestSavedGames < Minitest::Test
     Ractor.current[:"saved_games_#{from}"] ||= begin
       art = Wolf3D::MenuArt.of(fixture.pictures)
       screen = { playing: Menus::PLAYING, notice: Menus::NOTICE, load: Menus::LOADING }.fetch(from)
-      view_of(arena(side: 24, player: [3, ROW], guards: [[20, ROW, :north]]), sound: 1) do |b, view, sound_setting|
-        menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, sound_setting: sound_setting,
+      view_of(arena(side: 24, player: [3, ROW], guards: [[20, ROW, :north]]), sound: 1) do |b, view, settings|
+        menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, settings: settings,
                           starting_on: screen)
         b.game_loop { menus.update }
       end

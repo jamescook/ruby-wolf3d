@@ -34,7 +34,7 @@ class TestNames < Minitest::Test
 
   # The verbs game code names a thing with, and the name is the first symbol after them;
   # game_variables names several, so every symbol on its line is a name.
-  DSL_NAME = /\b(?:func|scene|table|list|pool|var|keep_showing)\(?\s*:([a-z_][a-z0-9_]*)/
+  DSL_NAME = /\b(?:func|scene|table|list|pool|var|redraw_on_change)\(?\s*:([a-z_][a-z0-9_]*)/
   VARIABLES = /\bgame_variables\b/
 
   Name = Data.define(:name, :where, :kind)

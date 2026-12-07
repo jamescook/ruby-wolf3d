@@ -29,7 +29,7 @@ module Wolf3D
   # and every field still holds what it last showed, so the bar is told. See #painted_over.
   #
   # And a change reaching the whole screen takes more than one paint, because the screen keeps
-  # more than one picture and shows them in turn. How many is `keep_showing`'s business (see
+  # more than one picture and shows them in turn. How many is `redraw_on_change`'s business (see
   # #declare), not this file's. What this file decides is whether a field moved at all —
   # painting regardless measures about a twentieth of the frame, nearly always to put back a
   # picture identical to the one already there.
@@ -275,10 +275,10 @@ module Wolf3D
       declare_strip_routines if @art
 
       # The bar itself: painted when a field moves and then left alone. How many times a
-      # change has to be painted is `keep_showing`'s business, not this file's — the screen
+      # change has to be painted is `redraw_on_change`'s business, not this file's — the screen
       # this game draws on keeps two pictures and shows them in turn, and a bar painted once
       # would reach only half the frames.
-      @bar = @b.keep_showing(:status_bar) { paint }
+      @bar = @b.redraw_on_change(:status_bar) { paint }
       # Asked for at the top level, so it happens once at power-on: nothing has been shown
       # yet, so the first frames paint.
       @bar.changed
@@ -295,7 +295,7 @@ module Wolf3D
       declare_parts
     end
 
-    # One `keep_showing` per figure in PAINTED_ALONE that this bar shows as a variable, for the
+    # One `redraw_on_change` per figure in PAINTED_ALONE that this bar shows as a variable, for the
     # same reason the bar has one: the screen keeps two pictures.
     def declare_parts
       @parts = {}
@@ -304,7 +304,7 @@ module Wolf3D
       PAINTED_ALONE.each do |name, fields|
         next unless @remembered.key?(name)
 
-        @parts[name] = @b.keep_showing(:"status_bar_#{name}") do
+        @parts[name] = @b.redraw_on_change(:"status_bar_#{name}") do
           fields.each { |field| draw_field(FIELDS.find { |f| f.name == field }) }
         end
       end
@@ -328,7 +328,7 @@ module Wolf3D
     end
 
     def paint
-      @b.dma_fill_rect 0, @top, FirstPerson::ACROSS, HEIGHT, colour(ground_index)
+      @b.fill_rect 0, @top, FirstPerson::ACROSS, HEIGHT, colour(ground_index)
       draw_plate
       FIELDS.each do |field|
         draw_label(field)
@@ -371,9 +371,9 @@ module Wolf3D
 
       top = @art.top_edge
       bottom = @art.bottom_edge
-      top.each_with_index { |ink, i| @b.dma_fill_rect 0, @top + i, FirstPerson::ACROSS, 1, colour(ink) }
+      top.each_with_index { |ink, i| @b.fill_rect 0, @top + i, FirstPerson::ACROSS, 1, colour(ink) }
       bottom.each_with_index do |ink, i|
-        @b.dma_fill_rect 0, @top + HEIGHT - bottom.length + i, FirstPerson::ACROSS, 1, colour(ink)
+        @b.fill_rect 0, @top + HEIGHT - bottom.length + i, FirstPerson::ACROSS, 1, colour(ink)
       end
 
       boundaries.each do |x|
@@ -560,8 +560,8 @@ module Wolf3D
 
       METALS.each_with_index do |(name, metal), n|
         x = left + (n * (KEY_W + KEY_GAP))
-        @b.dma_fill_rect x, y, KEY_W, KEY_H, colour(UNLIT)
-        @b.dma_fill_rect x, y, KEY_W, KEY_H, colour(metal) if carrying(keys, name)
+        @b.fill_rect x, y, KEY_W, KEY_H, colour(UNLIT)
+        @b.fill_rect x, y, KEY_W, KEY_H, colour(metal) if carrying(keys, name)
       end
     end
 

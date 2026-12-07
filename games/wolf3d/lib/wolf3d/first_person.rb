@@ -188,10 +188,10 @@ module Wolf3D
     FLOOR_COLOR = VBlank::Graphics::Color.rgb(12, 11, 10)
 
     # +floors+ is every floor the cartridge holds.
-    # +sound_setting+ is the menu's own sound switch, or nil where there is no menu to turn it off.
+    # +settings+ is what the menus set (Settings), or nil where there is no menu to turn the sound off.
     # +source+ is where the build's floor tables and pictures come from (Source).
     def initialize(build:, atlas:, floors:, things: nil, recordings: nil, bar_art: nil, gun_art: nil,
-                   lettering: nil, sound_setting: nil, armed_with: nil, ammo: nil, pacing: PACING, toughness: nil,
+                   lettering: nil, settings: nil, armed_with: nil, ammo: nil, pacing: PACING, toughness: nil,
                    rare_scream_odds: GuardMind::RARE_SCREAM_ODDS, source: Source::BAKED)
       @rare_scream_odds = rare_scream_odds
       @floors = floors
@@ -222,7 +222,7 @@ module Wolf3D
       @bar_art = bar_art # Wolfenstein's own art for the bar, or nil to draw it plainly
       @gun_art = gun_art # ...and for the gun in your hands, or nil to hold one you cannot see
       @lettering = lettering # ...and the big letters between floors, or nil for the plain font
-      @sound_setting = sound_setting
+      @settings = settings
       declare
     end
 
@@ -234,7 +234,7 @@ module Wolf3D
     def holds_floor?(slot) = @this_floor.tables.holds_floor?(slot)
 
     # ...and how tough the game is set, so the screen that asks can write the answer here.
-    attr_reader :difficulty
+    attr_accessor :difficulty
 
     # WHERE POINTS GO, for anything that hands them out.
     attr_reader :scoring
@@ -734,7 +734,7 @@ module Wolf3D
       @flash = ScreenFlash.new(build: b)
 
       # THE SOUNDS COME BEFORE ANYTHING THAT MAKES ONE: a death, a guard shouting, a gun.
-      @sounds = Sounds.new(build: b, recordings: @recordings, switch: @sound_setting, kinds: @behaviour.kinds.map(&:name))
+      @sounds = Sounds.new(build: b, recordings: @recordings, settings: @settings, kinds: @behaviour.kinds.map(&:name))
 
       # DYING AND THE GOES YOU GET COME FIRST, because what stands in the level reaches both: the
       # guard who lands the last shot sets the death off, and a thing you pick up can hand you
@@ -866,8 +866,8 @@ module Wolf3D
           # executing. That is also the ceiling on the whole idea — a cartridge built with these
           # two lines simply deleted is only that much faster — so there is nothing here worth a
           # second attempt.
-          @b.dma_fill_rect 0, 0, ACROSS, HORIZON, CEILING
-          @b.dma_fill_rect 0, HORIZON, ACROSS, VIEW_H - HORIZON, FLOOR_COLOR
+          @b.fill_rect 0, 0, ACROSS, HORIZON, CEILING
+          @b.fill_rect 0, HORIZON, ACROSS, VIEW_H - HORIZON, FLOOR_COLOR
           place_eye
           @b.repeat(COLUMNS) { |col| cast(col) }
         end

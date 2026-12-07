@@ -188,7 +188,7 @@ module Wolf3D
       @no_percentages = @b.table :tally_no_percentages, @floors.map { |floor| percentages?(floor) ? 0 : 1 },
                                  width: :byte
       @par_seconds = @b.table :tally_par_seconds, @floors.map { |floor| par_of(floor) }, width: :half
-      @picture = @b.keep_showing(:tally_picture) { paint }
+      @picture = @b.redraw_on_change(:tally_picture) { paint }
       @b.func(:tally_floor, fast: false) { start_tally }
       @b.func(:tally_read_press, fast: false) { read_press }
       @b.func(:tally_finish_count, fast: false) { finish_count }
@@ -313,7 +313,7 @@ module Wolf3D
     end
 
     def paint
-      @b.dma_fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, colour(GROUND)
+      @b.fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, colour(GROUND)
       if @no_percentages[@floor] == 1
         draw_secret_floor
       else

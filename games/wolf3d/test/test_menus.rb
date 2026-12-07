@@ -158,6 +158,50 @@ class TestMenus < Minitest::Test
     assert_equal Wolf3D::Music::EFFECTS_AND_MUSIC, again[:sound_setting]
   end
 
+  # THE SOUND ROW REACHES EVERYTHING IT TURNS OFF, not only the words beside it. Paused in a game
+  # with the music on, one press on SOUND goes round to OFF: the floor's song stops, and the pistol
+  # fired back in the game is silent. Left alone, the same walk hears both.
+  def test_turning_the_sound_off_in_the_menus_silences_the_music_and_the_guns
+    left_on = play(frames: SHOT_HEARD, program: self.class.with_sounds) { |f| pause_and_fire(f) }
+    turned_off = play(frames: SHOT_HEARD, program: self.class.with_sounds) do |f|
+      f == SOUND_PRESS ? [:a] : pause_and_fire(f)
+    end
+
+    assert_equal Menus::PLAYING, turned_off[:menus_screen], "back in the game"
+    assert_equal Music::OFF, turned_off[:sound_setting], "the row went round to OFF"
+    assert_includes left_on.sound_owners.map(&:first), :song
+    refute_includes turned_off.sound_owners.map(&:first), :song, "the music should have stopped"
+    assert_includes left_on.active_samples, PISTOL_SAMPLE
+    refute_includes turned_off.active_samples, PISTOL_SAMPLE, "and the pistol should be silent"
+  end
+
+  # START pauses, three presses down reach SOUND, two more reach the last row, A takes you back,
+  # and B fires once the fade back to the game is over. B is held, because a pass of the game
+  # drawn whole takes several frames and a press of one frame can fall between two passes.
+  PAUSES = { 20 => [:start], 24 => [:down], 28 => [:down], 32 => [:down], 40 => [:down], 44 => [:down],
+             50 => [:a] }.freeze
+  SOUND_PRESS = 36
+  FIRED = 96
+  SHOT_HEARD = 110
+
+  def pause_and_fire(frame) = frame >= FIRED ? [:b] : PAUSES.fetch(frame, [])
+  PISTOL_SAMPLE = :"sound_#{Wolf3D::Sounds::PISTOL}"
+
+  # Every chunk the game can ask for, each half a second of a tone, so a shot is still sounding
+  # some frames after it was fired.
+  Clip = Struct.new(:pcm, :rate, :length)
+
+  class Clips
+    RATE = 7000
+
+    def sound_count = Wolf3D::Sounds::DEATH_SCREAMS.max + 1
+
+    def sound(index)
+      pcm = Array.new(RATE / 2) { |i| (Math.sin(i * (index + 1) * 0.01) * 100).round }
+      Clip.new(pcm, RATE, pcm.length)
+    end
+  end
+
   # --- THE MUSIC ------------------------------------------------------------------------------
 
   # The song the list holds at each of these places, in the order Music declares them: the floor's,
@@ -721,10 +765,26 @@ class TestMenus < Minitest::Test
     def with_music(floors:, starting_on:, name:)
       Ractor.current[:"menus_music_#{name}"] ||= begin
         menu_art = art
-        cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art) do |b, view, sound_setting|
-          music = Music.new(build: b, recordings: Wolf3D::Recordings::Baked.new(b, music: EveryTrack.new), floors: floors, setting: sound_setting)
+        cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art) do |b, view, settings|
+          music = Music.new(build: b, recordings: Wolf3D::Recordings::Baked.new(b, music: EveryTrack.new), floors: floors, settings: settings)
           menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
-                                    sound_setting: sound_setting, starting_on: starting_on, music: music)
+                                    settings: settings, starting_on: starting_on, music: music)
+          b.game_loop { menus.update }
+        end
+      end
+    end
+
+    # A game under way with the music on and a guard to shoot at, the menus over it.
+    def with_sounds
+      Ractor.current[:menus_with_sounds] ||= begin
+        floors = Floors.new([floor_of(arena(guards: [[11, 8, :west]]), index: 0)])
+        menu_art = art
+        cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art,
+                             sounds_from: { vswap: Clips.new }) do |b, view, settings|
+          music = Music.new(build: b, recordings: Wolf3D::Recordings::Baked.new(b, music: EveryTrack.new), floors: floors,
+                            settings: settings)
+          menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
+                                    settings: settings, starting_on: Menus::PLAYING, music: music)
           b.game_loop { menus.update }
         end
       end
@@ -732,9 +792,9 @@ class TestMenus < Minitest::Test
 
     def cartridge(episodes: 1, floors: floors_for(episodes), starting_on: Menus::NOTICE)
       menu_art = art
-      cartridge_of(floors, sound: 1, lettering: menu_art) do |b, view, sound_setting|
+      cartridge_of(floors, sound: 1, lettering: menu_art) do |b, view, settings|
         menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
-                                  sound_setting: sound_setting, starting_on: starting_on)
+                                  settings: settings, starting_on: starting_on)
         b.game_loop { menus.update }
       end
     end

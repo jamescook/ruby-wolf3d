@@ -71,15 +71,15 @@ module Wolf3D
     FRAME_TICKS = 150
 
     # +recordings+ is where the songs come from (Recordings); one holding none means no music.
-    # +setting+ is the variable the SOUND row moves. Sounds has turned sound on by now, since a copy
-    # of the game with music has effects too.
+    # +settings+ holds the SOUND row the menus move (Settings). Sounds has turned sound on by now,
+    # since a copy of the game with music has effects too.
     # +holding+ says whether to hold the floors' songs or every one (Holding).
-    def initialize(build:, recordings:, floors:, setting:, holding: Holding.trimmed)
+    def initialize(build:, recordings:, floors:, settings:, holding: Holding.trimmed)
       @b = build
       @recordings = recordings
       @floors = floors
       @holding = holding
-      @setting = setting
+      @settings = settings
       declare
     end
 
@@ -95,7 +95,7 @@ module Wolf3D
     def update(wanted)
       return if @songs.nil?
 
-      if @setting == EFFECTS_AND_MUSIC
+      if @settings.sound == EFFECTS_AND_MUSIC
         @songs.play wanted if @recordings.song_held?(wanted)
       else
         @songs.stop

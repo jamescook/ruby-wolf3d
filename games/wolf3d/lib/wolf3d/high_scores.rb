@@ -54,18 +54,18 @@ module Wolf3D
 
     NOBODY = -1
 
-    # +setting+ is the SOUND row's variable, which this record keeps too. A record takes a whole
+    # +settings+ holds the SOUND row (Settings), which this record keeps too. A record takes a whole
     # stretch of the save memory however small it is, and the saved games leave no room for another,
     # so the one thing the game remembers between games goes with the other. The original keeps both
     # in files of their own.
-    def initialize(build:, letters:, palette:, view:, player:, floor:, setting:)
+    def initialize(build:, letters:, palette:, view:, player:, floor:, settings:)
       @b = build
       @letters = letters
       @palette = palette
       @player = player
       @floor = floor
       @floors = view.floors
-      @setting = setting
+      @settings = settings
       declare
     end
 
@@ -109,7 +109,7 @@ module Wolf3D
         NAME_ROOM.times { |n| @names << (STARTING_NAMES[row][n] || " ").ord }
       end
       @record = b.save_data :high_scores, copies: 1, fast: false
-      [@scores, @levels, @episodes, @names, @setting].each { |kept| @record.keep kept }
+      [@scores, @levels, @episodes, @names, @settings.sound].each { |kept| @record.keep kept }
       @record[0].load
 
       @earned_floor = 0

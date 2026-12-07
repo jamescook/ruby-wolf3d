@@ -196,7 +196,7 @@ module Wolf3D
     end
 
     # +view+ is the game itself, which this puts a menu in front of. +art+ is Wolfenstein's own
-    # menu pictures. +sound_setting+ is the variable the SOUND row moves, which the game's own
+    # menu pictures. +settings+ holds what the SOUND row moves (Settings), which the game's own
     # sounds are played under.
     #
     # +starting_on+ is which screen the cartridge boots on, and it is a MEASURING TOOL rather
@@ -207,7 +207,7 @@ module Wolf3D
     #
     # +music+ is the Music on this cartridge, or nil on one with none. +source+ is where the build's
     # pictures and alphabets come from (Source).
-    def initialize(build:, view:, art:, palette:, sound_setting:, starting_on: NOTICE, music: nil, source: Source::BAKED,
+    def initialize(build:, view:, art:, palette:, settings:, starting_on: NOTICE, music: nil, source: Source::BAKED,
                    measured_playing: nil)
       @b = build
       @measured_playing = measured_playing
@@ -216,7 +216,7 @@ module Wolf3D
       @palette = palette
       @source = source
       @pictures = source.menu_pictures(build, art: art, palette: palette)
-      @sound_setting = sound_setting
+      @settings = settings
       @music = music
       @episodes = view.floors.episodes
       @starting_on = starting_on
@@ -226,8 +226,7 @@ module Wolf3D
     # ONE PASS OF THE GAME LOOP: exactly one screen runs, whichever one you are on.
     def update
       @b.call :choose_music if @music
-      pairs = screens
-      @b.case_var(:menus_screen) { pairs.each { |state, scene| when_val state, scene } }
+      @b.call @screens, number: @screen
     end
 
     # EVERY SCREEN THIS CARTRIDGE HAS, and the episode list is only one of them when there is
@@ -243,7 +242,12 @@ module Wolf3D
     end
 
     # Which screen is showing, so a test can say where it got to.
-    attr_reader :screen, :difficulty
+    attr_reader :screen
+
+    # HOW TOUGH YOU SAID YOU WERE, which the difficulty screen only WRITES. It belongs to the world
+    # (which guards a floor stands up and what a shot takes off you both read it), so the view keeps
+    # it and this screen writes it there.
+    def difficulty = @view.difficulty
 
     private
 
@@ -292,11 +296,12 @@ module Wolf3D
     end
 
     def cycle_sound_setting
-      @sound_setting = (@sound_setting + 1) % SOUND.length
+      @settings.sound = (@settings.sound + 1) % SOUND.length
       @scores.save_setting
     end
 
     def declare
+      @screens = screens
       check_start_screen!
       declare_lettering
       declare_art
@@ -318,15 +323,11 @@ module Wolf3D
       # WHICH FLOOR A GAME WILL START ON, set by the episode list. Nothing else writes it, so a
       # cartridge with no episode list to show simply starts on the first floor it holds.
       @start_floor = 0
-      # HOW TOUGH YOU SAID YOU WERE, which this screen only WRITES. It belongs to the world —
-      # which guards a floor stands up and what a shot takes off you both read it — so the view
-      # declares it and this asks the view for it.
-      @difficulty = @view.difficulty
       @saved = SavedGames.new(build: @b, view: @view)
       @letters = SmallLetters.new(build: @b, art: @art, palette: @palette, ink: HighScores::INK, ground: BACKGROUND,
                                   source: @source)
       @scores = HighScores.new(build: @b, letters: @letters, palette: @palette, view: @view,
-                               player: @view.player, floor: @view.playthrough.floor, setting: @sound_setting)
+                               player: @view.player, floor: @view.playthrough.floor, settings: @settings)
       @view.hand_end_of_game_to_menus
       declare_fades
       declare_screens
@@ -339,7 +340,7 @@ module Wolf3D
     # it says so instead. Two screens can be missing: the episode list, on a cartridge of one
     # episode, and the screen that says you won, on one whose floors cannot end an episode.
     def check_start_screen!
-      return if screens.key?(@starting_on)
+      return if @screens.key?(@starting_on)
 
       if @starting_on == EPISODES
         raise ArgumentError,
@@ -461,7 +462,7 @@ module Wolf3D
           m.item(NEW_GAME, showing: @in_game) { start_or_end_game }
           m.item(LOAD_GAME) { leaving_for LOADING }
           m.item(SAVE_GAME, enabled: @in_game) { leaving_for SAVING }
-          m.item(SOUND, showing: @sound_setting) { cycle_sound_setting }
+          m.item(SOUND, showing: @settings.sound) { cycle_sound_setting }
           m.item(VIEW_SCORES) { view_scores }
           m.item(BACK, showing: @in_game) { leave_menu }
         end
@@ -730,7 +731,7 @@ module Wolf3D
         @b.draw_text HOW_TOUGH, :center, HEADING_Y, colour(TEXT), font: HEADING
         picked = draw_rows(:difficulty, at, y) do |m|
           DIFFICULTIES.each do |(setting, words, _)|
-            m.item(words) { @difficulty = Guards.number_of(setting); start_game }
+            m.item(words) { @view.difficulty = Guards.number_of(setting); start_game }
           end
         end
         draw_portrait(y, picked)
@@ -817,8 +818,8 @@ module Wolf3D
     # A BLACK BAND WITH A COLOURED RULE ALONG THE BOTTOM OF IT, which is what the heading plate
     # sits on. The band is wider than the plate, so it runs out either side of it.
     def draw_stripes
-      @b.dma_fill_rect 0, STRIPE_Y, ACROSS, STRIPE_H, colour(0)
-      @b.dma_fill_rect 0, STRIPE_Y + STRIPE_RULE, ACROSS, 1, colour(STRIPE)
+      @b.fill_rect 0, STRIPE_Y, ACROSS, STRIPE_H, colour(0)
+      @b.fill_rect 0, STRIPE_Y + STRIPE_RULE, ACROSS, 1, colour(STRIPE)
     end
 
     # THE BEVELLED WINDOW BEHIND THE ROWS: an outline in two colours, the lighter along the top

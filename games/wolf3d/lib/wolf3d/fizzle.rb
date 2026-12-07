@@ -26,7 +26,7 @@ module Wolf3D
   # ADDS to what is already there, so drawn once, each page would get half the dots and the
   # screen would flicker between two half-finished pictures.
   #
-  # `keep_showing` IS THE FRAMEWORK'S ANSWER TO THAT and does not fit here. It paints the same
+  # `redraw_on_change` IS THE FRAMEWORK'S ANSWER TO THAT and does not fit here. It paints the same
   # picture again on the next frame, which suits a figure that changed and is then left alone —
   # the status bar, the GAME OVER words. A fizzle draws DIFFERENT dots every frame, so painting
   # it again a frame later draws the next batch rather than this one twice.

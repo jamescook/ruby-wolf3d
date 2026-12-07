@@ -126,18 +126,18 @@ module Wolf3DTest
     # +sound+ is what the sound setting starts at, or nil for a game with no such setting.
     # +sounds_from+ names the readers the sounds are made from, as Recordings::Baked takes them
     # (+vswap:+, +adlib:+), or nil for a silent game. Anything else in +options+ goes to the view as
-    # it is. A block is handed the build, the view and the setting, and writes the game loop itself.
+    # it is. A block is handed the build, the view and the settings, and writes the game loop itself.
     def cartridge_of(floors, drawing: true, sound: nil, sounds_from: nil, **options, &loop_body)
       atlas, things = atlases_of(floors)
       VBlank.game("VIEW", consoles: %i[gba]) do
         screen :bitmap, tear_free: true
-        sound_setting = sound && var(:sound_setting, sound)
+        settings = sound && Wolf3D::Settings.new(sound: sound)
         recordings = sounds_from && Wolf3D::Recordings::Baked.new(self, **sounds_from)
         view = Wolf3D::FirstPerson.new(build: self, floors: floors, atlas: atlas, things: things,
-                                       sound_setting: sound_setting, recordings: recordings, **options)
+                                       settings: settings, recordings: recordings, **options)
         if loop_body
           # With `instance_exec`, because that is what reads a test's block as a game's is read.
-          instance_exec(self, view, sound_setting, &loop_body)
+          instance_exec(self, view, settings, &loop_body)
         else
           game_loop { drawing ? view.update : view.play }
         end
