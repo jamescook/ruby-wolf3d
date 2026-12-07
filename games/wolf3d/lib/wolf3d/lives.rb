@@ -155,6 +155,13 @@ module Wolf3D
       @ended = 0
       @lasting.keep @ended
 
+      # Where each line starts, to sit in the middle of the view, and its colour: worked out once
+      # here, so painting them asks nothing of the font or the palette.
+      font = VBlank::Graphics::Fonts.get(FONT)
+      @words_x = (FirstPerson::ACROSS - font.text_width(WORDS)) / 2
+      @again_x = (FirstPerson::ACROSS - font.text_width(AGAIN)) / 2
+      @ink = Palette.game[INK]
+
       # The words, put up when the game ends and then left there. `redraw_on_change` decides how
       # many paints that takes: this game draws on a tear-free screen, where a picture painted
       # a single time reaches only half the frames.
@@ -164,13 +171,8 @@ module Wolf3D
     end
 
     def paint
-      @b.draw_text WORDS, centred_x(WORDS), FirstPerson::HORIZON - ABOVE, colour, font: FONT
-      @b.draw_text AGAIN, centred_x(AGAIN), FirstPerson::HORIZON + BELOW, colour, font: FONT
+      @b.draw_text WORDS, @words_x, FirstPerson::HORIZON - ABOVE, @ink, font: FONT
+      @b.draw_text AGAIN, @again_x, FirstPerson::HORIZON + BELOW, @ink, font: FONT
     end
-
-    # Where a line of words starts if it is to sit in the middle of the screen.
-    def centred_x(words) = (FirstPerson::ACROSS - font.text_width(words)) / 2
-    def font = VBlank::Graphics::Fonts.get(FONT)
-    def colour = Palette.game[INK]
   end
 end
