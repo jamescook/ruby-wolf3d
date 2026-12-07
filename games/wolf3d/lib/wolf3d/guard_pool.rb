@@ -139,8 +139,12 @@ module Wolf3D
       # been STARTED — the game simply begins on the first one.
       @first = @tables.run_start(:guards, 0)
       @count = @tables.fetch_floor_value(:guards, 0)
-      @kill_total = 0
-      @killed_at_start = 0
+      first_guards = @tables.first_guards_while_building(Guards::DEFAULT_DIFFICULTY)
+      # ...and THE FIRST FLOOR'S COUNTS, what #refill leaves for it, so the game at power-on holds
+      # what a new game started there would. Where the build does not know the guards, the refill
+      # at power-on counts them.
+      @kill_total = first_guards ? first_guards.count { |guard| Enemy[guard.kind].counted? } : 0
+      @killed_at_start = first_guards ? first_guards.count { |guard| Enemy[guard.kind].killed_from_start? } : 0
 
       # +dropped+ is whether he is lying beside the clip of ammunition he left when he fell. It is
       # a field of his rather than a place of its own because where the clip lies is where he
@@ -158,7 +162,6 @@ module Wolf3D
       @pool = @lasting.pool :guard, x: 0.0, y: 0.0, dir: 0, state: 0, ticks: 0, wait: 0, togo: 0.0,
                             hp: 0, shown: 0, awake: 0, turn: 0, dropped: 0, ambush: 0, noticed: 0, door: 0,
                             capacity: @floors.room_for(:guards), widths: widths
-      first_guards = @tables.first_guards_while_building(Guards::DEFAULT_DIFFICULTY)
       stand_up_first_floor(first_guards) if first_guards
       declare_guard_starts
       stand_up_first_floor_from_tables unless first_guards
@@ -199,8 +202,8 @@ module Wolf3D
     # ...OR, WHERE THE BUILD DOES NOT KNOW THEM (a whole build, whose floors are read from the pack
     # after it is built), the first floor's guards stood up from the tables at power-on, as #refill
     # stands up every later floor's. This is written where the pool is declared, before the game
-    # loop, which runs once. The counts it leaves are not read: the floor's tally is set when play
-    # starts.
+    # loop, which runs once. The view does not read the counts it leaves: the floor's tally is set
+    # when play starts.
     def stand_up_first_floor_from_tables = refill
 
     # WHERE EVERY GUARD STARTED, so a floor can be started again. All of it is settled while the
