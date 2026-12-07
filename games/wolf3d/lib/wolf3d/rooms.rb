@@ -223,8 +223,9 @@ module Wolf3D
     # nothing anybody can see.
     #
     # A floor's pairs; a baked build joins every floor's, and a whole build each floor's own, from
-    # its pack (FloorTables#join_secret_wall_rooms).
-    def always_joined(floor)
+    # its pack (FloorTables#join_secret_wall_rooms). Public because a baked build's tables ask it,
+    # handed this object.
+    public def always_joined(floor)
       floor.pushwalls.walls.map { |wall| rooms_round(floor.level, wall) }.select { |pair| pair.length == 2 }
     end
 
@@ -289,8 +290,7 @@ module Wolf3D
         @spread = 0
         # THE ROOMS THAT ARE ALWAYS JOINED, if this cartridge has any — see always_joined. A whole
         # build joins this floor's own, as it runs (FloorTables).
-        @this_floor.tables.join_secret_wall_rooms(pairs_of: ->(floor) { always_joined(floor) },
-                                                  this_floor: @this_floor) do |near, far|
+        @this_floor.tables.join_secret_wall_rooms(rooms: self, this_floor: @this_floor) do |near, far|
           join(near, far)
         end
         b.repeat(@this_floor.door_count) do |door|

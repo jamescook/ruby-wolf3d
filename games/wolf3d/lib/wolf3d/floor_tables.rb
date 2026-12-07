@@ -67,9 +67,9 @@ module Wolf3D
       end
 
       # THE ROOMS A WALL THAT MOVES STANDS BETWEEN, each pair given to the block: every floor's
-      # (+pairs_of+ answers a floor's, Rooms#always_joined), each pair once, joined on every floor.
-      def join_secret_wall_rooms(pairs_of:, this_floor: nil, &join) # rubocop:disable Lint/UnusedMethodArgument
-        @floors.flat_map(&pairs_of).uniq.each { |near, far| join.call(near, far) }
+      # (+rooms+ answers a floor's, Rooms#always_joined), each pair once, joined on every floor.
+      def join_secret_wall_rooms(rooms:, this_floor: nil) # rubocop:disable Lint/UnusedMethodArgument
+        @floors.flat_map { |floor| rooms.always_joined(floor) }.uniq.each { |near, far| yield near, far }
       end
 
       def one_floor? = @floors.count == 1
@@ -203,11 +203,11 @@ module Wolf3D
       # This floor's walls that move, each the pair of rooms it stands between (push_room_a and _b),
       # given to the block as it runs; a wall with no such pair gives nought twice, which joins
       # nothing (Rooms::NOWHERE is always open).
-      def join_secret_wall_rooms(this_floor:, pairs_of: nil, &join) # rubocop:disable Lint/UnusedMethodArgument
+      def join_secret_wall_rooms(this_floor:, rooms: nil) # rubocop:disable Lint/UnusedMethodArgument
         near = slot_table(:push_room_a)
         far = slot_table(:push_room_b)
         @b.repeat(this_floor.pushwall_count) do |wall|
-          join.call(near[this_floor.pushwall(wall)], far[this_floor.pushwall(wall)])
+          yield near[this_floor.pushwall(wall)], far[this_floor.pushwall(wall)]
         end
       end
 
