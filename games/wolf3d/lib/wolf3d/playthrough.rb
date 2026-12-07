@@ -38,7 +38,7 @@ module Wolf3D
         @to_secret = @b.table :lift_to_secret, secret_floors, width: :byte
         @back = @b.table :lift_back_from_secret, ways_back, width: :byte
       end
-      @declared = {}
+      declare_routines
     end
 
     # Which floor is being played. Nothing but this writes it; the view reads it to know which
@@ -103,29 +103,40 @@ module Wolf3D
 
     private
 
-    # ONE ROUTINE PER REASON, made the first time anything asks for it. It is a lot of code that
-    # runs a few times a game, so it lives outside the console's quick memory; and a cartridge
-    # where nothing ever starts play again carries none of it.
-    def routine_for(reason)
-      once(:"start_#{reason}") do
-        case reason
-        when :new_game
-          @floor = @began_on
-          @player.score = 0
-          @floor_score = 0
-        when :another_life then @player.score = @floor_score
-        when :next_floor
-          choose_next_floor
-          @floor_score = @player.score
-        end
-        # ...and :resume changes nothing first: the save already said which floor, and the score.
-        STEPS.fetch(reason).each { |step| @b.call step_routine(step) }
+    # ONE ROUTINE PER REASON, all made as the game is set up, so that starting play only calls
+    # one by name. It is a lot of code that runs a few times a game, so it lives outside the
+    # console's quick memory.
+    #
+    # ...and ONE PER STEP, because most steps are shared by more than one reason, and putting the
+    # floor back is the biggest thing here.
+    def declare_routines
+      STEPS.values.flatten.uniq.each do |step|
+        @b.func(step_routine(step), fast: false) { call_world_step(step) }
+      end
+      STEPS.each_key do |reason|
+        @b.func(routine_for(reason), fast: false) { start_for(reason) }
       end
     end
 
-    # ...and ONE PER STEP, because most steps are shared by more than one reason, and putting the
-    # floor back is the biggest thing here.
-    def step_routine(step) = once(:"playthrough_#{step}") { call_world_step(step) }
+    # The routine that starts play for +reason+, and the one that takes +step+ of it.
+    def routine_for(reason) = :"start_#{reason}"
+    def step_routine(step) = :"playthrough_#{step}"
+
+    # What starting play for +reason+ does: its own numbers first, then each of its STEPS.
+    def start_for(reason)
+      case reason
+      when :new_game
+        @floor = @began_on
+        @player.score = 0
+        @floor_score = 0
+      when :another_life then @player.score = @floor_score
+      when :next_floor
+        choose_next_floor
+        @floor_score = @player.score
+      end
+      # ...and :resume changes nothing first: the save already said which floor, and the score.
+      STEPS.fetch(reason).each { |step| @b.call step_routine(step) }
+    end
 
     # One of STEPS on the world, called by its name.
     def call_world_step(step)
@@ -137,15 +148,6 @@ module Wolf3D
       when :reset_floor then @world.reset_floor
       else raise ArgumentError, "There is no step called #{step.inspect}. The steps are: #{STEPS.values.flatten.uniq.join(', ')}."
       end
-    end
-
-    # The routine +name+, with +body+, made if it has not been already.
-    def once(name, &body)
-      return name if @declared[name]
-
-      @declared[name] = true
-      @b.func(name, fast: false, &body)
-      name
     end
 
     def choose_next_floor
