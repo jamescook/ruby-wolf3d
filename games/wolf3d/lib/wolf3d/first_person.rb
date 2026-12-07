@@ -627,6 +627,10 @@ module Wolf3D
     # is the only thing here left to put back.
     def painted_over = @bar.painted_over
 
+    # The bar alone, under a screen that leaves it showing as the original's does: the screen that
+    # says you won is drawn over the view only (wl_inter.cpp, Victory, clears 320 by 160).
+    def draw_bar = @bar.draw
+
     private
 
     def declare

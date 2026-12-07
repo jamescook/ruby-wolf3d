@@ -330,6 +330,8 @@ module Wolf3D
       GUN = [24, 16].freeze
       # A letter of the screen between floors. The exclamation mark is half of one, a SLOT.
       LETTER = [16, 16].freeze
+      # BJ on the screen that says you won, which the words there are laid out around.
+      BJ_WINS = [88, 88].freeze
 
       # ...and everything else is the smallest picture that can be stored, since a width has
       # to divide by four. They are there to hold their places in the picture table, which is
@@ -356,6 +358,7 @@ module Wolf3D
         when :knife, :pistol, :machine_gun, :chain_gun then WEAPON
         when :menu_heading then HEADING
         when :menu_gun, :menu_gun_firing then GUN
+        when :bj_wins then BJ_WINS
         else other_size_of(name)
         end
       end

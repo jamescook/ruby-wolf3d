@@ -134,7 +134,8 @@ class TestDeathCam < Minitest::Test
     @programs[[guards, menus]] ||= begin
       level = arena(side: 24, player: [PLAYER_X, ROW], things: { [BOSS_X, ROW] => Enemy[:schabbs].standing }.merge(guards))
       art = menus && Wolf3D::MenuArt.of(fixture.pictures)
-      view_of(level, toughness: 1) do |b, view, _|
+      # With menus, the lettering is the menus' art, as it always is in the game (Wolf3D::GAME).
+      view_of(level, toughness: 1, lettering: art || nil) do |b, view, _|
         menus_on = art && Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
                                             settings: Wolf3D::Settings.new(sound: 1), starting_on: Wolf3D::Menus::PLAYING)
         game_loop { art ? menus_on.update : view.update }

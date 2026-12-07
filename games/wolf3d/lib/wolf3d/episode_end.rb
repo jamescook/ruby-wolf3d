@@ -11,8 +11,10 @@ module Wolf3D
     game_variables :page, :last_page, saved: false
     # #paint_page: where the page's letters begin in the table, and the letter being drawn.
     game_variables :base, :code, saved: false
+    # #step_drift: frames into the drift's cycle, and how far the window has gone across the layout,
+    # in pairs of pixels, and down it, in rows.
+    game_variables :drift_frame, :pan_pairs, :pan_rows, saved: false
 
-    # The original's Write(18, 2, STR_YOUWIN) and the rest, cut for a screen eighty pixels narrower.
     YOU_WIN = "YOU WIN!"
     TOTAL_TIME = "TOTAL TIME"
     AVERAGES = "AVERAGES"
@@ -22,17 +24,70 @@ module Wolf3D
                                     (0..9).map(&:to_s) + ["%", ":"])
 
     LETTER = BigLettering::LETTER
-    # The ground, the original's VIEWCOLOR, and where the rows go down it.
+    # The ground, the original's VIEWCOLOR.
     GROUND = Tally::GROUND
-    HEADING_Y = 4
-    TIME_LABEL_Y = 28
-    TIME_Y = 46
-    AVERAGES_Y = 70
-    RATIOS_Y = 90
-    PERCENT_X = 200
-    FIGURES_X = PERCENT_X - (3 * LETTER)
-    GAP = 8
-    TIME_X = 72
+
+    # ### The original's layout
+    #
+    # The places are the original's own (wolf4sdl: wl_inter.cpp, Victory), on its screen of 320 by
+    # 160, which is its 320 by 200 less the status bar. Write takes its place in 8-pixel cells, so
+    # Write (18, 2, ...) starts at x 144, y 16; it draws a letter 16 wide, a colon or ! 8 wide, and
+    # leaves a letter's room for a space. The defines it lays the screen out by are RATIOX 6,
+    # RATIOY 14, TIMEX 14 and TIMEY 8.
+    #
+    # Nothing is squeezed: BJ and the words keep these places, and the window the player sees, the
+    # 240 by 128 above our bar, drifts over them (#step_drift).
+    BJ_X = 8                 # VWB_DrawPic (8, 4, L_BJWINSPIC)
+    BJ_Y = 4
+    YOU_WIN_X = 18 * 8       # Write (18, 2, STR_YOUWIN)
+    YOU_WIN_Y = 2 * 8
+    TOTAL_TIME_X = 14 * 8    # Write (TIMEX, TIMEY - 2, STR_TOTALTIME)
+    TOTAL_TIME_Y = 6 * 8
+    # The time is two pictures of digits, a colon and two more, at TIMEY. The first digit is at
+    # TIMEX * 8 + 1, which is 113, and the seconds' at 153: a picture on this screen starts only on
+    # an even column, so both go one to the left. The colon is written at the 8-pixel cell the
+    # digits have reached, 144, which is even already.
+    CLOCK_Y = 8 * 8
+    MINUTES_X = 112          # The original's 113
+    CLOCK_COLON_X = 18 * 8
+    SECONDS_X = 152          # The original's 153, past two digits and the colon
+    AVERAGES_X = 12 * 8      # Write (12, RATIOY - 2, "averages")
+    AVERAGES_Y = 12 * 8
+    # Write (RATIOX + 8, RATIOY, STR_RATKILL) and the two under it, each starting further left.
+    RATIO_PLACES = Ractor.make_shareable([[14 * 8, 14 * 8], [10 * 8, 16 * 8], [6 * 8, 18 * 8]])
+    # A ratio is written at (RATIOX + 24 - digits * 2) cells, so it ends at cell 30 however many
+    # digits it has: drawn here as three places standing against the right of their room. The %
+    # closes each STR_RAT string ("kill    %", foreign.h), and every one lands on cell 30 too.
+    FIGURES_X = (30 * 8) - (3 * LETTER)
+    PERCENT_X = 30 * 8
+
+    # ### The drift
+    #
+    # The layout is too big for our screen both ways, 320 by 160 against 240 by 128, so the window
+    # drifts over it as the title's does (Menus#show), but down as well as across. The path is a
+    # staircase along one straight line from the top-left, where BJ is, to the bottom-right of the
+    # words: 48 pixels across and 32 down. The words go no further right than x 272 (TOTAL TIME's end), so the window
+    # never needs to show the last 32 columns, where the original draws only its time code.
+    #
+    # On that line every row is seen whole at some point. YOU WIN, the row that makes the line
+    # steep enough, needs the window 24 across before it is 16 down, and halfway along it is.
+    #
+    # It moves one row a step, and two pixels across on three steps in four: the screen holds two
+    # pixels a place, so across can only move in pairs. A step every six frames is ten rows a
+    # second, a little faster than the title, which has longer to drift in.
+    #
+    # The title goes out and back once, but this screen stays until a press, so the drift goes
+    # round and round: it waits at the top-left, drifts to the bottom-right, waits there, and
+    # drifts home. The first wait is half of each one after, so the first sight of the screen is
+    # BJ and YOU WIN in the original's corner for two seconds.
+    DRIFT_STEPS = 32
+    DRIFT_STEP_FRAMES = 6
+    DRIFT_WAIT_STEPS = 20
+    DRIFT_ACROSS = DRIFT_STEPS * 3 / 4 * 2
+    DRIFT_DOWN = DRIFT_STEPS
+    # Steps from home to the middle of the far wait, which is half the cycle.
+    DRIFT_HALF_STEPS = DRIFT_WAIT_STEPS + DRIFT_STEPS + DRIFT_WAIT_STEPS
+    DRIFT_CYCLE_FRAMES = 2 * DRIFT_HALF_STEPS * DRIFT_STEP_FRAMES
 
     MOST_MINUTES = 99 # past this the original shows 99:99
 
@@ -60,7 +115,27 @@ module Wolf3D
 
     # WORK OUT THE TIME AND THE AVERAGES, once, as the episode ends.
     def add_up_episode = @b.call(:add_up_episode)
+
+    # One frame of the drift (see "The drift" above), run once a frame the screen is up. The frame
+    # counts round the cycle, and the step it has reached is folded back on itself past the middle, so
+    # the second half walks home the way the first walked out; the waits are the steps that land
+    # outside the walk. The summary is painted again only on a frame the window moved, and a step
+    # lasts long enough for that paint to reach both of the tear-free screen's pictures.
+    def step_drift
+      @drift_frame += 1
+      @drift_frame = 0 if @drift_frame >= DRIFT_CYCLE_FRAMES
+      step = @drift_frame / DRIFT_STEP_FRAMES
+      step = (2 * DRIFT_HALF_STEPS) - step if step > DRIFT_HALF_STEPS
+      step = (step - DRIFT_WAIT_STEPS).clamp(0, DRIFT_STEPS)
+      if step != @pan_rows
+        @pan_rows = step
+        @pan_pairs = step * 3 / 4
+        @summary.changed
+      end
+    end
+
     def draw_summary = @summary.draw
+
     def draw_page = @page_picture.draw
 
     # GO TO THE FIRST PAGE OF THE ARTICLE of the episode being played. A copy with no article has none.
@@ -93,6 +168,9 @@ module Wolf3D
 
       @base = 0
       @code = 0
+      @drift_frame = 0
+      @pan_pairs = 0
+      @pan_rows = 0
       declare_articles
       @episode_of = b.table :article_episode, @floors.map { |f| f.index / Floors::PER_EPISODE }, width: :byte
       @summary = b.redraw_on_change(:episode_summary) { paint_summary }
@@ -128,27 +206,44 @@ module Wolf3D
         @minutes = MOST_MINUTES
         @seconds = MOST_MINUTES
       end
+      @drift_frame = 0
+      @pan_pairs = 0
+      @pan_rows = 0
       @summary.changed
     end
 
+    # The original's layout less the drift, inside the screen above the bar, which is left as it is.
+    # A picture the drift has moved partly off the window is cut at its edge.
     def paint_summary
-      @b.clear_screen colour
-      @b.blit :menu_bj_wins, 8, 4
-      @lettering.write YOU_WIN, ACROSS_FOR_HEADING, HEADING_Y
-      @lettering.write TOTAL_TIME, ACROSS_FOR_HEADING - 24, TIME_LABEL_Y
-      @lettering.draw_clock @minutes, @seconds, TIME_X, TIME_Y
-      @lettering.write AVERAGES, @lettering.centred(AVERAGES), AVERAGES_Y
-      draw_ratio(RATIOS[0], @kill, RATIOS_Y)
-      draw_ratio(RATIOS[1], @secret, RATIOS_Y + LETTER)
-      draw_ratio(RATIOS[2], @treasure, RATIOS_Y + (2 * LETTER))
+      @b.inside 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H do
+        @b.clear_screen colour
+        @b.blit :menu_bj_wins, drift_x(BJ_X), drift_y(BJ_Y)
+        @lettering.write YOU_WIN, drift_x(YOU_WIN_X), drift_y(YOU_WIN_Y)
+        @lettering.write TOTAL_TIME, drift_x(TOTAL_TIME_X), drift_y(TOTAL_TIME_Y)
+        draw_time
+        @lettering.write AVERAGES, drift_x(AVERAGES_X), drift_y(AVERAGES_Y)
+        draw_ratio(0, @kill)
+        draw_ratio(1, @secret)
+        draw_ratio(2, @treasure)
+      end
     end
 
-    ACROSS_FOR_HEADING = 80
+    # Where a place in the original's layout is on the screen, the drift taken off. Across is worked
+    # out from the pairs, so the framework can see the column is even.
+    def drift_x(x) = (@pan_pairs * -2) + x
+    def drift_y(y) = (-@pan_rows) + y
 
-    def draw_ratio(label, value, y)
-      @lettering.write label, FIGURES_X - GAP - @lettering.width_of(label), y
-      @lettering.draw_figure value, FIGURES_X, y, digits: 3
-      @lettering.write "%", PERCENT_X, y
+    def draw_time
+      @lettering.draw_figure @minutes, drift_x(MINUTES_X), drift_y(CLOCK_Y), digits: 2, zeros: true
+      @lettering.write ":", drift_x(CLOCK_COLON_X), drift_y(CLOCK_Y)
+      @lettering.draw_figure @seconds, drift_x(SECONDS_X), drift_y(CLOCK_Y), digits: 2, zeros: true
+    end
+
+    def draw_ratio(row, value)
+      x, y = RATIO_PLACES[row]
+      @lettering.write RATIOS[row], drift_x(x), drift_y(y)
+      @lettering.draw_figure value, drift_x(FIGURES_X), drift_y(y), digits: 3
+      @lettering.write "%", drift_x(PERCENT_X), drift_y(y)
     end
 
     def paint_page

@@ -26,16 +26,22 @@ module Wolf3D
 
     # WORDS ARE KNOWN WHILE THE CARTRIDGE IS BUILT, so each letter is one picture drawn at one
     # place. A space takes a letter's room, as it does in the original.
+    #
+    # +x+ may be a column the game works out, as it is on a screen that drifts (EpisodeEnd). How far
+    # along the words each letter is stays a number known while building, so no column is worked out
+    # past the last letter and left unused.
     def write(words, x, y)
+      along = 0
       words.each_char do |char|
         unless char == " "
+          at = along.zero? ? x : x + along
           if @art
-            @b.blit picture_of(char), x, y
+            @b.blit picture_of(char), at, y
           else
-            @b.draw_text char, x, y, colour(INK), font: FONT
+            @b.draw_text char, at, y, colour(INK), font: FONT
           end
         end
-        x += width_of(char)
+        along += width_of(char)
       end
     end
 

@@ -637,7 +637,9 @@ module Wolf3D
       # A cartridge built to boot here has won nothing, so the sums are done for it.
       @episode_end.add_up_episode if @starting_on == WINNING
       @b.scene(:won_screen) do
+        @episode_end.step_drift
         @episode_end.draw_summary
+        @view.draw_bar
         leave_summary if @b.pressed(:any)
         arriving
       end
