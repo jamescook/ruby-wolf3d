@@ -124,25 +124,23 @@ module Wolf3D
     CLOCK_X = RIGHT_X - (5 * LETTER)
     GAP = 8
 
-    # +totals+ is what the floor held, as :kill, :secret and :treasure. +floor+ is which floor is
-    # being played, and +secret_lift+ says which lever called the lift, for the playthrough.
-    # +lettering+ is what the words are written in, or the framework's font if nothing says. See
-    # BigLettering. +records+ holds the floor's clock and keeps how it went.
-    def initialize(build:, player:, scoring:, totals:, floors:, floor:, playthrough:, secret_lift:, records:,
+    # +view+ is what the floor held (its kill_total, secret_total and treasure_total) and which
+    # lever called the lift (its lift_secret), and +playthrough+ which floor is being played. Each
+    # is read through its owner as the screen goes up, never copied while the game is set up, so
+    # the screen at the bottom of every lift reads the floor just finished. +lettering+ is what the
+    # words are written in, or the framework's font if nothing says. See BigLettering. +records+
+    # holds the floor's clock and keeps how it went.
+    def initialize(build:, player:, scoring:, view:, floors:, playthrough:, records:,
                    lettering: BigLettering.new(build:, art: nil, printed: []), sounds: nil)
       @b = build
       @sounds = sounds
       @player = player
       @scoring = scoring
+      @view = view
       @floors = floors
-      @floor = floor
       @playthrough = playthrough
-      @secret_lift = secret_lift
       @lettering = lettering
       @records = records
-      @found = { kill: [player.kills, totals.fetch(:kill)],
-                 secret: [player.secrets, totals.fetch(:secret)],
-                 treasure: [player.treasures, totals.fetch(:treasure)] }
       declare
     end
 
@@ -213,7 +211,7 @@ module Wolf3D
       @shown_bonus = 0
       @shown_time_left = 0
       RATIOS.each_key { |name| @shown[name] = 0 }
-      if @no_percentages[@floor] == 1
+      if @no_percentages[@playthrough.floor] == 1
         @bonus = SECRET_FLOOR_AMOUNT
         @time_left = 0
         finish_count
@@ -229,14 +227,32 @@ module Wolf3D
 
     def work_out_bonus
       @time_left = 0
-      @time_left = @par_seconds[@floor] - @records.seconds_played if @records.seconds_played < @par_seconds[@floor]
+      @time_left = @par_seconds[@playthrough.floor] - @records.seconds_played if @records.seconds_played < @par_seconds[@playthrough.floor]
       @bonus = @time_left * PAR_AMOUNT
-      @found.each do |name, (found, total)|
+      RATIOS.each_key do |name|
         @ratios[name] = 0
-        @ratios[name] = found * 100 / total if total > 0
+        @ratios[name] = found(name) * 100 / total(name) if total(name) > 0
         @bonus += PERCENT100_AMOUNT if @ratios[name] >= 100
       end
-      @records.record(@floor_number[@floor] - 1, kill: @ratios[:kill], secret: @ratios[:secret], treasure: @ratios[:treasure])
+      @records.record(@floor_number[@playthrough.floor] - 1, kill: @ratios[:kill], secret: @ratios[:secret], treasure: @ratios[:treasure])
+    end
+
+    # How many of +name+ (one of RATIOS) were found on the floor just finished, and how many there
+    # were to find.
+    def found(name)
+      case name
+      when :kill then @player.kills
+      when :secret then @player.secrets
+      else @player.treasures
+      end
+    end
+
+    def total(name)
+      case name
+      when :kill then @view.kill_total
+      when :secret then @view.secret_total
+      else @view.treasure_total
+      end
     end
 
     def read_press
@@ -245,7 +261,7 @@ module Wolf3D
           finish_count
         else
           @showing = 0
-          @playthrough.start(:next_floor, secret: @secret_lift)
+          @playthrough.start(:next_floor, secret: @view.lift_secret)
         end
       end
     end
@@ -314,7 +330,7 @@ module Wolf3D
 
     def paint
       @b.fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, colour(GROUND)
-      if @no_percentages[@floor] == 1
+      if @no_percentages[@playthrough.floor] == 1
         draw_secret_floor
       else
         draw_floor_figures
@@ -324,13 +340,13 @@ module Wolf3D
     def draw_floor_figures
       left = @lettering.centred(FLOOR + ("0" * @floor_digits))
       @lettering.write FLOOR, left, FLOOR_Y
-      @lettering.draw_figure @floor_number[@floor], left + @lettering.width_of(FLOOR), FLOOR_Y, digits: @floor_digits
+      @lettering.draw_figure @floor_number[@playthrough.floor], left + @lettering.width_of(FLOOR), FLOOR_Y, digits: @floor_digits
       @lettering.write HEADING, @lettering.centred(HEADING), COMPLETED_Y
       draw_bonus
       draw_label TIME, CLOCK_X, TIME_Y
       @lettering.draw_clock @minutes, @seconds, CLOCK_X, TIME_Y
       draw_label PAR, CLOCK_X, PAR_Y
-      @lettering.draw_clock @par_seconds[@floor] / 60, @par_seconds[@floor] % 60, CLOCK_X, PAR_Y
+      @lettering.draw_clock @par_seconds[@playthrough.floor] / 60, @par_seconds[@playthrough.floor] % 60, CLOCK_X, PAR_Y
       RATIOS.each_with_index { |(name, label), row| draw_ratio(name, label, row) }
     end
 

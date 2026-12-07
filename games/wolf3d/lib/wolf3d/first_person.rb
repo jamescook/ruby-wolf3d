@@ -233,8 +233,14 @@ module Wolf3D
     # pack as the game runs (FloorTables#holds_floor?).
     def holds_floor?(slot) = @this_floor.tables.holds_floor?(slot)
 
-    # ...and how tough the game is set, so the screen that asks can write the answer here.
+    # ...and how tough the game is set, so the screen that asks can write the answer here, and the
+    # guards that read it read it here.
     attr_accessor :difficulty
+
+    # WHAT THE FLOOR BEING PLAYED HOLDS TO FIND, and which lever called the lift, for the screen at
+    # the bottom of it (Tally). A part reads them here as it needs them, never a copy taken while
+    # the game is set up, which would stay at the first floor's.
+    attr_reader :kill_total, :secret_total, :treasure_total, :lift_secret
 
     # WHERE POINTS GO, for anything that hands them out.
     attr_reader :scoring
@@ -719,7 +725,6 @@ module Wolf3D
       # parts those steps reach.
       @playthrough = Playthrough.new(build: b, floors: @floors, player: @player, world: self,
                                      lasting: @lasting)
-      @floor = @playthrough.floor
       # ...and the player put down where the first floor starts, at power-on, where the build could
       # not start them there (above).
       place_player if tables.floor_value_while_building(:start_x, 0) { start_x }.nil?
@@ -1126,9 +1131,8 @@ module Wolf3D
     # A routine, because this picture costs nothing in a frame that matters and the game loop
     # keeps its quick memory for the ones that do.
     def declare_tally
-      @tally = Tally.new(build: @b, player: @player, scoring: @scoring, floors: @floors, floor: @floor, records: @records,
-                         playthrough: @playthrough, secret_lift: @lift_secret, lettering: big_lettering, sounds: @sounds,
-                         totals: { kill: @kill_total, secret: @secret_total, treasure: @treasure_total })
+      @tally = Tally.new(build: @b, player: @player, scoring: @scoring, view: self, floors: @floors, records: @records,
+                         playthrough: @playthrough, lettering: big_lettering, sounds: @sounds)
       @b.func(:end_floor, fast: false) do
         @tally.draw
         @bar.draw
@@ -1163,7 +1167,7 @@ module Wolf3D
       return unless GuardPool.needed?(@floors)
 
       @guard_pool = GuardPool.new(build: @b, floors: @floors, tables: @this_floor.tables, behaviour: @behaviour,
-                                  lasting: @lasting, difficulty: @difficulty)
+                                  lasting: @lasting, view: self)
     end
 
     def declare_guard_minds
@@ -1175,9 +1179,9 @@ module Wolf3D
                             pushwall_cell: ->(slot) { pushwall_cell(slot) },
                             things: @things, dying: @dying, pickups: @pickups,
                             behaviour: @behaviour,
-                            sounds: @sounds, rooms: @rooms, difficulty: @difficulty,
+                            sounds: @sounds, rooms: @rooms, view: self,
                             floors: @floors, player: @player, lasting: @lasting, death_cam: @cam,
-                            flash: @flash, scoring: @scoring, floor: @floor, rare_scream_odds: @rare_scream_odds)
+                            flash: @flash, scoring: @scoring, playthrough: @playthrough, rare_scream_odds: @rare_scream_odds)
     end
 
     # WHICH ROOMS ARE OPEN TO THE PLAYER'S, which is what stops a guard on the far side of the
@@ -1233,7 +1237,7 @@ module Wolf3D
     # it always did.
     def on_each_floor(&settle)
       @floors.each_with_index do |floor, n|
-        if @floors.count == 1 || @floor == n
+        if @floors.count == 1 || @playthrough.floor == n
           settle.call(floor, n)
         end
       end
@@ -1406,7 +1410,7 @@ module Wolf3D
       return unless @exit_first
 
       @here = (@player.y.to_i * @this_floor.width) + @player.x.to_i
-      leave_by_exit if @here >= @exit_first[@floor] && @here <= @exit_last[@floor]
+      leave_by_exit if @here >= @exit_first[@playthrough.floor] && @here <= @exit_last[@playthrough.floor]
     end
 
     # ...AND THE CEREMONY, on a copy of the game that holds his pictures.

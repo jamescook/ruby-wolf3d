@@ -47,11 +47,10 @@ class TestEndOfFloor < Minitest::Test
       scoring = Wolf3D::Scoring.new(build: self, player: player, lives: Wolf3D::Lives.new(build: self, playthrough: playthrough),
                                     lasting: Wolf3D::LastingState.new(build: self))
       records = Wolf3D::FloorRecords.new(build: self, lasting: Wolf3D::LastingState.new(build: self))
-      tally = Tally.new(build: self, player: player, scoring: scoring, floors: floors, floor: playthrough.floor,
-                        records: records, playthrough: playthrough, secret_lift: var(:secret_lift, 0),
-                        totals: { kill: var(:kill_total, kill_total),
-                                  secret: var(:secret_total, secret_total),
-                                  treasure: var(:treasure_total, treasure_total) })
+      view = Wolf3DTest::FloorTotalsView.new(build: self, kill: kill_total, secret: secret_total,
+                                             treasure: treasure_total)
+      tally = Tally.new(build: self, player: player, scoring: scoring, view: view, floors: floors,
+                        records: records, playthrough: playthrough)
       game_loop do
         if pressed(:l)
           player.kills = kills

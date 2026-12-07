@@ -332,6 +332,30 @@ class TestFloors < Minitest::Test
     assert_equal 2, arrived[:kill_total], "and the second floor's two"
   end
 
+  # THE SCREEN AT THE BOTTOM OF THE SECOND LIFT IS THE SECOND FLOOR'S. Every part that reads the
+  # floor being played, or what it holds, has to follow it down the lift, not keep the floor the
+  # game began on. The two floors differ in both things the screen reads: par (the original's
+  # E1M1 is 90 seconds and E1M2 120, Tally::PAR_SECONDS from wl_inter.cpp's parTimes) and the
+  # treasure there was to find (two crosses on the first, four on the second).
+  def test_the_second_lifts_screen_reads_the_second_floor
+    floors = floors_of(a_floor(name: "one", start_x: 4, start_y: 8, crosses: 2),
+                       a_floor(name: "two", start_x: 9, start_y: 3, crosses: 3, in_the_car: CROSS),
+                       standing: false)
+    arrived = leave_screen(2).last + 4
+    walked = (1 / FP::WALK).ceil + 4
+    second_lever = arrived + walked + 2
+    run = Reference.new.input_each_frame do |f|
+      next [:a] if [2, *leave_screen(2), second_lever].include?(f)
+
+      f >= arrived && f < arrived + walked ? [:up] : []
+    end.run(program(floors), frames: second_lever + PRESS_ON)
+
+    assert_equal 1, run[:floor], "on the second floor"
+    assert_equal 1, run[:tally_showing], "with its own screen up"
+    assert_equal 25, run[:tally_ratios_treasure], "one cross of the second floor's four"
+    assert_operator run[:tally_time_left], :>, 90, "under the second floor's par of 120 seconds, not the first's 90"
+  end
+
   # --- where the lift goes ---
   #
   # The rules of where it goes are the playthrough's, tested in test_playthrough.rb. This is the

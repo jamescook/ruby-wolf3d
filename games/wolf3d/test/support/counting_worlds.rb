@@ -55,3 +55,19 @@ module Wolf3DTest
     end
   end
 end
+
+module Wolf3DTest
+  # THE VIEW, as far as the screen at the bottom of the lift reads it, for test_end_of_floor.rb:
+  # what the floor held to find and which lever called the lift. Each is a game variable of its
+  # own, as the view's are, so the screen reads it as the game plays.
+  class FloorTotalsView
+    attr_reader :kill_total, :secret_total, :treasure_total, :lift_secret
+
+    def initialize(build:, kill:, secret:, treasure:)
+      @kill_total = build.var :kill_total, kill
+      @secret_total = build.var :secret_total, secret
+      @treasure_total = build.var :treasure_total, treasure
+      @lift_secret = build.var :lift_secret, 0
+    end
+  end
+end

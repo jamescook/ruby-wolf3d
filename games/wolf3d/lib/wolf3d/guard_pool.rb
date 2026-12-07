@@ -62,16 +62,16 @@ module Wolf3D
     def self.needed?(floors) = !floors.no_floor_has?(:guards)
 
     # +behaviour+ is every state of every kind this cartridge ships, which is what a guard's
-    # starting state and toughness are read from. +difficulty+ is how tough the game is set,
-    # which decides who stands up when a floor starts. +tables+ is where every floor's guards
+    # starting state and toughness are read from. +view+ holds how tough the game is set (its
+    # difficulty, read as each floor starts), which decides who stands up. +tables+ is where every floor's guards
     # come from (FloorTables).
-    def initialize(build:, floors:, tables:, behaviour:, lasting:, difficulty:)
+    def initialize(build:, floors:, tables:, behaviour:, lasting:, view:)
       @b = build
       @floors = floors
       @tables = tables
       @behaviour = behaviour
       @lasting = lasting
-      @difficulty = difficulty
+      @view = view
       declare
     end
 
@@ -118,11 +118,11 @@ module Wolf3D
       @killed_at_start = 0
       @b.repeat(@count) do |n|
         slot = @first + n
-        if @difficulty >= @home_from[slot]
+        if @view.difficulty >= @home_from[slot]
           @pool.spawn x: @home_x[slot], y: @home_y[slot],
                       dir: @home_dir[slot],
                       state: @home_state[slot], ticks: @home_ticks[slot],
-                      hp: @hit_points[@home_tough[slot] + @difficulty],
+                      hp: @hit_points[@home_tough[slot] + @view.difficulty],
                       wait: 0, togo: 0.0, shown: 0, awake: 0, dropped: 0,
                       ambush: @home_ambush[slot], noticed: 0, door: 0, turn: @kill_total % 2
           @kill_total += @home_counted[slot]

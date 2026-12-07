@@ -151,10 +151,10 @@ module Wolf3D
 
     def initialize(build:, pool:, this_floor:, player:, door_open:, door_linger:, things:, pushwall_cell: nil,
                    behaviour: nil, dying: nil, pickups: nil, sounds: nil,
-                   rooms: nil, floors: nil, difficulty: nil, lasting: nil, death_cam: nil, flash:,
-                   scoring:, floor: nil, rare_scream_odds: RARE_SCREAM_ODDS)
+                   rooms: nil, floors: nil, view: nil, lasting: nil, death_cam: nil, flash:,
+                   scoring:, playthrough: nil, rare_scream_odds: RARE_SCREAM_ODDS)
       @b = build
-      @floor = floor      # which floor is being played, or nil where nothing asks
+      @playthrough = playthrough # which floor is being played, or nil where nothing asks
       @rare_scream_odds = rare_scream_odds
       @scoring = scoring # where the points for a kill go
       @flash = flash     # the screen going red when you are hit
@@ -163,7 +163,7 @@ module Wolf3D
       # THE STATE TABLE OF EVERY KIND THIS CARTRIDGE HOLDS. A build that says nothing gets the
       # guard's alone, which is what every test of the guard himself wants.
       @behaviour = behaviour || Behaviour.for([:guard])
-      @difficulty = difficulty # how tough the game is set, or nil where nothing can change it
+      @view = view        # how tough the game is set (its difficulty), or nil where nothing can change it
       @dying = dying      # what to tell when a shot takes the last of the health, or nil
       @pickups = pickups  # what to tell when a guard falls, so he can leave a clip behind
       @sounds = sounds    # the recorded sounds, or nil on a build with none
@@ -309,7 +309,7 @@ module Wolf3D
     # WHICH FLOORS AND WHICH KINDS CAN MAKE IT. A cartridge holding no tenth floor pays nothing.
     def declare_rare_scream(rows)
       tenth = @floors&.map { |floor| floor.index % Floors::PER_EPISODE == Playthrough::SECRET_FLOOR ? 1 : 0 } || []
-      return if !tenth.include?(1) || @floor.nil?
+      return if !tenth.include?(1) || @playthrough.nil?
 
       @rare_scream_floor = @b.table :guard_rare_scream_floor, tenth, width: :byte
       @rare_scream_kind = @b.table :guard_rare_scream_kind,
@@ -527,7 +527,7 @@ module Wolf3D
     # THE ONE THE ORIGINAL KEEPS BACK: on the tenth floor of an episode, one fall in 256 by anything
     # but a boss makes the sound nobody expects. The floor is asked first, as `mapon==9` is there.
     def roll_rare_scream
-      if @rare_scream_floor[@floor] == 1 && @rare_scream_kind[@state] == 1
+      if @rare_scream_floor[@playthrough.floor] == 1 && @rare_scream_kind[@state] == 1
         if @b.rand(0...@rare_scream_odds) == 0
           @try = 1
           @sounds.rare_scream
@@ -671,9 +671,9 @@ module Wolf3D
     # does, which is worth saying out loud because the two easiest agree about the other thing
     # the setting decides: neither of them brings in a single extra guard.
     def gently
-      return if @difficulty.nil?
+      return if @view.nil?
 
-      @wound = @wound / Guards::GENTLE_PART if @difficulty == Guards::GENTLE
+      @wound = @wound / Guards::GENTLE_PART if @view.difficulty == Guards::GENTLE
     end
 
     # --- looking for you -------------------------------------------------------------

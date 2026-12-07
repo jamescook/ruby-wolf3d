@@ -327,7 +327,7 @@ module Wolf3D
       @letters = SmallLetters.new(build: @b, art: @art, palette: @palette, ink: HighScores::INK, ground: BACKGROUND,
                                   source: @source)
       @scores = HighScores.new(build: @b, letters: @letters, palette: @palette, view: @view,
-                               player: @view.player, floor: @view.playthrough.floor, settings: @settings)
+                               player: @view.player, playthrough: @view.playthrough, settings: @settings)
       @view.hand_end_of_game_to_menus
       declare_fades
       declare_screens
@@ -632,7 +632,7 @@ module Wolf3D
 
     def declare_episode_end_screens
       @episode_end = EpisodeEnd.new(build: @b, art: @art, letters: @letters, lettering: @view.big_lettering,
-                                    records: @view.records, floor: @view.playthrough.floor, floors: @view.floors,
+                                    records: @view.records, playthrough: @view.playthrough, floors: @view.floors,
                                     source: @source)
       # A cartridge built to boot here has won nothing, so the sums are done for it.
       @episode_end.add_up_episode if @starting_on == WINNING

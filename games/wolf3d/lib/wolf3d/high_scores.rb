@@ -58,12 +58,12 @@ module Wolf3D
     # stretch of the save memory however small it is, and the saved games leave no room for another,
     # so the one thing the game remembers between games goes with the other. The original keeps both
     # in files of their own.
-    def initialize(build:, letters:, palette:, view:, player:, floor:, settings:)
+    def initialize(build:, letters:, palette:, view:, player:, playthrough:, settings:)
       @b = build
       @letters = letters
       @palette = palette
       @player = player
-      @floor = floor
+      @playthrough = playthrough # which floor the game ended on, read as it ends
       @floors = view.floors
       @settings = settings
       declare
@@ -133,8 +133,8 @@ module Wolf3D
     end
 
     def insert_game
-      @earned_floor = @floor_number[@floor]
-      @earned_episode = @episode_number[@floor]
+      @earned_floor = @floor_number[@playthrough.floor]
+      @earned_episode = @episode_number[@playthrough.floor]
       @new_row = NOBODY
       @row = 0
       @b.repeat(ROWS, stop_when: @new_row != NOBODY) do

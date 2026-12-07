@@ -44,14 +44,15 @@ module Wolf3D
     LINE_STEP = 13
     COLUMNS = 40
 
-    # +letters+ is the small alphabet, +lettering+ the big one, +records+ the floors of the episode.
+    # +letters+ is the small alphabet, +lettering+ the big one, +records+ the floors of the episode,
+    # +playthrough+ which floor the episode ended on.
     # +source+ is where the build's articles come from (Source).
-    def initialize(build:, art:, letters:, lettering:, records:, floor:, floors:, source: Source::BAKED)
+    def initialize(build:, art:, letters:, lettering:, records:, playthrough:, floors:, source: Source::BAKED)
       @b = build
       @letters = letters
       @lettering = lettering
       @records = records
-      @floor = floor
+      @playthrough = playthrough # which floor is being played, read as the article opens
       @floors = floors
       @articles = source.article_pages(build, art: art, letters: letters, floors: floors)
       declare
@@ -64,8 +65,8 @@ module Wolf3D
 
     # GO TO THE FIRST PAGE OF THE ARTICLE of the episode being played. A copy with no article has none.
     def open_article
-      @page = @first_page[@episode_of[@floor]]
-      @last_page = @first_page[@episode_of[@floor] + 1]
+      @page = @first_page[@episode_of[@playthrough.floor]]
+      @last_page = @first_page[@episode_of[@playthrough.floor] + 1]
       @page_picture.changed
     end
 
