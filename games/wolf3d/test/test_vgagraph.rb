@@ -216,7 +216,6 @@ class TestVgagraph < Minitest::Test
   # says nothing about what it is, and the numbers differ from one release to the next.
   def test_a_named_picture_is_the_size_that_release_draws_it
     vg = real
-    skip "names are not known for #{vg.set}" unless vg.names.include?(:status_bar)
 
     assert_equal [320, 40], vg.size(:status_bar), "the steel plate along the bottom"
     assert_equal [320, 200], vg.size(:title), "the title screen fills the screen"
@@ -234,7 +233,6 @@ class TestVgagraph < Minitest::Test
   # of pixels, a border that runs the width of the plate, and more than one colour.
   def test_a_real_picture_comes_out_whole
     vg = real
-    skip "names are not known for #{vg.set}" unless vg.names.include?(:status_bar)
 
     bar = vg.picture(:status_bar)
 
@@ -253,7 +251,6 @@ class TestVgagraph < Minitest::Test
   # them redder than it is blue. A table with the two the wrong way round swaps that.
   def test_the_keys_are_named_for_the_metal_they_are_drawn_in
     vg = real
-    skip "names are not known for #{vg.set}" unless vg.names.include?(:gold_key)
 
     slot = vg.picture(:no_key).pixels.uniq
     gold = vg.picture(:gold_key).pixels.uniq - slot

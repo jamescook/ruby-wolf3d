@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
+require "rbconfig"
 require "tmpdir"
 
 # FINDING YOUR COPY. Where the settings point and how a missing or wrong path is put in words is the
@@ -14,6 +16,8 @@ class TestGameData < Minitest::Test
 
   Data = Wolf3D::GameData
   WrongCopy = VBlank::Original::WrongCopy
+  HELPER = File.expand_path("test_helper.rb", __dir__) # The test setup every file requires first
+  RUBY = RbConfig.ruby # Read here, in the main Ractor: a worker may not read RbConfig
 
   def test_it_finds_a_complete_set_and_says_which_release_it_is
     with_release("WL6") do |dir|
@@ -164,6 +168,21 @@ class TestGameData < Minitest::Test
       error = assert_raises(WrongCopy) { Data.locate(home: home, env: env(missing)) }
       assert_includes error.message, missing
       assert_includes error.message, "WOLF3D_DATA"
+    end
+  end
+
+  # THE SUITE STOPS AS IT LOADS when the copy is not there, before any test runs, rather than
+  # running the tests that need no copy and failing the rest one at a time. Played in a process of
+  # its own, because the setting that names the copy is the whole process's.
+  def test_the_suite_stops_as_it_loads_when_the_copy_is_not_there
+    Dir.mktmpdir do |home|
+      missing = File.join(home, "nowhere")
+      said, status = Open3.capture2e({ Data::ENV_VAR => missing }, RUBY, "-e", "require #{HELPER.dump}")
+
+      refute_predicate status, :success?
+      assert_includes said, "The tests need your copy of Wolfenstein 3D"
+      assert_includes said, missing
+      refute_includes said, "runs,", "no test ran"
     end
   end
 

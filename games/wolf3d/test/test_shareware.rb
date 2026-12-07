@@ -23,14 +23,14 @@ class TestShareware < Minitest::Test
     end
   end
 
-  # EVERY NAME AGAINST THE SIX EPISODES, which are the same pictures: only the numbers moved.
-  def test_every_name_is_the_same_picture_size_as_in_the_six_episodes
-    full = real_copy
-    skip("the suite's own copy is the shareware") unless full.set == "WL6"
-    six = Wolf3D::Vgagraph.from(full)
+  # EVERY NAME AGAINST THE SUITE'S OWN COPY, which holds the same pictures: on the six episodes
+  # only the numbers moved, which is what this checks. A machine whose own copy is the shareware
+  # too compares it with itself, which still holds, and checks nothing more than the test above.
+  def test_every_name_is_the_same_picture_size_as_in_the_suites_copy
+    own = Wolf3D::Vgagraph.from(real_copy)
     graph = shareware
 
-    six.names.each { |name| assert_equal six.size(name), graph.size(name), name.to_s }
+    own.names.each { |name| assert_equal own.size(name), graph.size(name), "#{name} in #{own.set}" }
   end
 
   # THE ADLIB EFFECTS AGAINST THE FILE: each one this game plays is there and comes out as sound.

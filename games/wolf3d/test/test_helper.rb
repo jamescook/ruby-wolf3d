@@ -6,6 +6,31 @@ require_relative "../lib/wolf3d"
 # test writes are not, because a test names its own helpers and a game has no reason to.
 require "vblank/testing"
 require "vblank/testing/in_ractors"
+
+# THE SUITE REQUIRES THE EMULATOR AND BOTH COPIES OF THE GAME, and stops here, before any test
+# runs, when one is missing. A suite that ran without them would pass the tests that use the
+# made-up release and fail the rest one at a time, or pass having checked nothing of the game.
+#
+# The copies are checked as a test reads them, through VBlank's Original::Game, so a copy named
+# and wrong stops the run too, with VBlank's words for what it found. This runs once, as the file
+# loads in the main Ractor, before the pool starts; the workers read the copies again for
+# themselves (real_copy, real_shareware).
+unless VBlank::Diagnostics::Emulator.available?
+  abort "The tests need the emulator. No test ran. The emulator is the ruby-gba-emulator gem, and it needs " \
+        "libmgba. Install libmgba with brew install mgba or apt install libmgba-dev. Then run bundle install."
+end
+
+begin
+  Wolf3D::GameData.original.copy
+rescue VBlank::Original::CopyError => e
+  abort "The tests need your copy of Wolfenstein 3D. No test ran. #{e.message}"
+end
+
+begin
+  Wolf3D::GameData.original(env: { Wolf3D::GameData::COPY_VAR => "shareware" }).copy
+rescue VBlank::Original::CopyError => e
+  abort "The tests also need the shareware copy of Wolfenstein 3D. No test ran. #{e.message}"
+end
 require_relative "support/field"
 require_relative "support/turning_scene"
 require_relative "support/episode_scene"

@@ -100,8 +100,8 @@ game of the time keeps its data in, and `test/` tests that.
 The framework's own suite does not run this one and knows nothing about it. That is
 deliberate in both directions: much of what this checks needs game data nobody can
 redistribute, so it would fail on every machine but yours — and a library should not have to
-know the names of the games built on it. The suite needs your copy: without one, the tests that
-read it stop and say what to set.
+know the names of the games built on it. The suite needs your copy, the shareware copy and the
+emulator. If one of them is missing, the suite stops before any test runs and names it.
 
 ## What works so far
 

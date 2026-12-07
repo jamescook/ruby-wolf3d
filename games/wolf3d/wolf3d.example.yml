@@ -10,5 +10,5 @@
 data: ~/games/wolfenstein-3d
 
 # A second copy, the shareware. To build from it, run WOLF3D_COPY=shareware rake build. The tests
-# that check the game against it read this line too, and they skip without it.
-# shareware: ~/games/wolf3dsw
+# need this line too. Without it, they stop before any test runs.
+shareware: ~/games/wolf3dsw
