@@ -38,7 +38,7 @@ module Wolf3D
   # WHAT THIS CANNOT DO is dot over to a PICTURE. The dots are one flat colour, and nothing the
   # framework offers reads a pixel of one picture to put it on another.
   class Fizzle
-    game_variables :walkers, :lead_done, :lag_done, :spot, saved: false
+    game_variables :lead, :lag, :lead_done, :lag_done, :spot, saved: false
 
     ACROSS = FirstPerson::ACROSS
     DOWN = FirstPerson::VIEW_H
@@ -72,7 +72,8 @@ module Wolf3D
     def initialize(build:, colour:)
       @b = build
       @colour = colour
-      @walkers = { lead: 1, lag: 1 } # a Hash, so that #scatter can change either
+      @lead = 1
+      @lag = 1
       @lead_done = 0
       @lag_done = 0
       @spot = 0
@@ -81,8 +82,8 @@ module Wolf3D
     # BACK TO THE BEGINNING. They start at 1 because nought is the one number a step like theirs can
     # never leave.
     def start_again
-      @walkers[:lead] = 1
-      @walkers[:lag] = 1
+      @lead = 1
+      @lag = 1
       @lead_done = 0
       @lag_done = 0
     end
@@ -111,11 +112,19 @@ module Wolf3D
     # `inside` could not clip until the framework learned to hold it to the area (it used to
     # wrap onto the next row on the console instead of stopping, a framework bug that lived here
     # as a worked-around comment for a while).
+    #
+    # +which+ is :lead or :lag, settled while the cartridge is built, so each call steps one
+    # walker and the other is not in its code at all.
     def scatter(which)
       @b.inside(0, 0, ACROSS, DOWN) do
         @b.repeat(PER_FRAME) do
-          @walkers[which] = (@walkers[which] * STEP) % MODULUS
-          @spot = @walkers[which] - 1
+          if which == :lead
+            @lead = (@lead * STEP) % MODULUS
+            @spot = @lead - 1
+          else
+            @lag = (@lag * STEP) % MODULUS
+            @spot = @lag - 1
+          end
           @b.draw_rect_at @spot % ACROSS, @spot / ACROSS, 1, 1, @colour
         end
       end
