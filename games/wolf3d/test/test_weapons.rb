@@ -62,6 +62,21 @@ class TestWeapons < Minitest::Test
                  "and nothing of it up by the ceiling"
   end
 
+  # On a screen that holds the original's, the gun is drawn square, as the original's
+  # SimpleScaleShape (viewwidth/2, shapenum, viewheight+1) draws it (wolf4sdl: wl_draw.cpp,
+  # DrawPlayerWeapon). Its columns are two pixels wide, so the square is 128 pixels a side, and it
+  # stands on the bottom of the 152-row view: its top row is 24 rows down the view, at 28.
+  def test_on_a_screen_that_holds_the_original_the_gun_is_square
+    run = Reference.new.run(program(drawing: true, size: [320, 200]), frames: 3)
+    pistol = frame_colour(Weapons::PISTOL, 0)
+    first = 28 + (atlas.art_rows.first * 2)
+    last = 28 + (atlas.art_rows.last * 2) + 1
+
+    assert_equal [pistol, pistol], [run.screen.pixel(160, first), run.screen.pixel(160, last)],
+                 "the pistol's art from its first row to its last, two screen rows to each"
+    refute_equal pistol, run.screen.pixel(160, first - 1), "and nothing of it above"
+  end
+
   # THE FOUR STAGES, in the picture: a press raises the gun, fires it, follows through and lowers
   # it, six passes each, and then the at-rest picture is back.
   def test_the_picture_walks_the_four_stages_and_comes_back_to_rest
@@ -310,9 +325,9 @@ class TestWeapons < Minitest::Test
   # Built once for each shape of level, since building one takes far longer than running it.
   # +drawing+ off is the whole view skipped, which every test that reads a variable rather than a
   # pixel can have for nothing.
-  def program(ahead: [], guards: [], drawing: false)
+  def program(ahead: [], guards: [], drawing: false, size: nil)
     @programs ||= {}
-    @programs[[ahead, guards, drawing]] ||= view_of(arena(ahead: ahead, guards: guards),
+    @programs[[ahead, guards, drawing, size]] ||= view_of(arena(ahead: ahead, guards: guards), size: size,
                                                     drawing: drawing, gun_art: atlas)
   end
 end

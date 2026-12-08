@@ -82,22 +82,32 @@ module Wolf3D
 
     SQUARE = WeaponAtlas::SIDE
 
-    # HOW BIG THE GUN IS DRAWN, and it is not a matter of taste: the original scales the
-    # weapon's square to the height of the view and centres it across the screen, so the square
-    # is as wide as the view is tall and every frame lands in the same place.
+    # ### How big the gun is drawn
     #
-    # A TEXTURE COLUMN IS THIS MANY PIXELS ACROSS, which here comes to two, and that is also the
-    # width of a strip — so every column of the picture is drawn and none is skipped. The walls
+    # It is not a matter of taste: the original scales the weapon's square to the height of the
+    # view and centres it across the view (wolf4sdl: wl_draw.cpp, DrawPlayerWeapon, which calls
+    # SimpleScaleShape (viewwidth/2, shapenum, viewheight+1)), so the square is as wide as the
+    # view is tall and every frame lands in the same place.
+    #
+    # A texture column is this many pixels across, which here comes to two, and that is also the
+    # width of a strip, so every column of the picture is drawn and none is skipped. The walls
     # are drawn four pixels to a strip and sample every other column, which is right for
     # something a corridor away and wrong for the one thing the player is looking straight at.
     # It costs nothing to do it properly: the pixels are the same either way, and only the
     # number of strips differs.
     #
-    # A strip is a whole number of pixels, so on a view whose height is not a whole number of the
-    # square's (152 rows on the original's screen) the square is drawn as wide as the whole number
-    # allows and as tall as the view.
+    # ### A view whose height is not a whole number of squares
+    #
+    # A strip is a whole number of pixels, set when the game is built. On the original's screen
+    # the view is 152 rows and the original's square 153 pixels a side, which no whole number of
+    # pixels to a column makes. The gun is drawn square at the nearest smaller size, two pixels
+    # to a column and two rows to a row, 128 a side, and stands on the bottom of the view as the
+    # original's does, so the hands meet the bottom edge. On the Advance's screen the square fills
+    # the view from top to bottom.
     def self.scale(screen) = screen.view_h / SQUARE
-    def self.left(screen) = screen.view_x + ((screen.view_w - (SQUARE * scale(screen))) / 2)
+    def self.side(screen) = SQUARE * scale(screen)
+    def self.left(screen) = screen.view_x + ((screen.view_w - side(screen)) / 2)
+    def self.top(screen) = screen.view_y + screen.view_h - side(screen)
 
     # ...and on the Advance's screen, which its tests read.
     SCALE = scale(ScreenLayout::ADVANCE)
@@ -117,6 +127,8 @@ module Wolf3D
       @screen = ScreenLayout.of(build)
       @gun_scale = self.class.scale(@screen)
       @gun_left = self.class.left(@screen)
+      @gun_top = self.class.top(@screen)
+      @gun_side = self.class.side(@screen)
       @player = player
       @atlas = atlas
       @pictures = pictures
@@ -261,13 +273,12 @@ module Wolf3D
 
       b.repeat(@wide) do |step|
         @at = @column + step
-        # THE WHOLE SQUARE, from the top of the view to the bottom of it, which is what the
-        # original scales a weapon to. Every row of it is walked in the writing and hardly any
-        # in the running: the framework ships where each COLUMN of a see-through picture holds
-        # pixels and walks those stretches alone, so the empty sky above the gun costs the
-        # column that has none nothing at all. See WeaponAtlas for what happens when it cannot.
+        # The whole square, which is what the original scales a weapon to (see Weapons.side).
+        # Every row of it is walked in the writing and hardly any in the running: the framework
+        # ships where each column of a see-through picture holds pixels and walks those stretches
+        # alone, so the empty sky above the gun costs the column that has none nothing at all. See WeaponAtlas for what happens when it cannot.
         b.draw_column_at :weapons, slice: @shape + @at, x: @gun_left + (@at * @gun_scale),
-                                   top: @screen.view_y, height: @screen.view_h, width: @gun_scale
+                                   top: @gun_top, height: @gun_side, width: @gun_scale
       end
     end
 
