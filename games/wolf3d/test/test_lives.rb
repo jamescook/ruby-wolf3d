@@ -31,10 +31,10 @@ class TestLives < Minitest::Test
 
   # A death and nothing else, over and over, started again by the real playthrough over the
   # counting world. R scores a few points, so a test can see what a death does to them.
-  def counting_program
+  def counting_program(size: nil)
     floors = one_empty_floor
     VBlank.game("LIVES", consoles: %i[gba]) do
-      screen :bitmap, tear_free: true
+      screen :bitmap, tear_free: true, size: size
       sin = table :sin, (0...FP::TURN).map { |a| Math.sin(a * 2 * Math::PI / FP::TURN) }
       player = Wolf3D::Player.declare(build: self, x: 8.5, y: 8.5, angle: 0)
       killer = Struct.new(:x, :y).new(var(:kx, 8.5), var(:ky, 4.5))
@@ -54,18 +54,18 @@ class TestLives < Minitest::Test
         dying.draw
         lives.update
       end
-    end.program
+    end.program(for_computer: !size.nil?)
   end
 
   POINTS = 500
 
   # +times+ deaths, one every BETWEEN_DEATHS passes, with the reading taken at the end of the
   # last of them. Anything else pressed comes from +pressing+.
-  def dying_over(times, pressing: nil)
+  def dying_over(times, pressing: nil, size: nil)
     struck = ->(f) { (f % BETWEEN_DEATHS) == 5 ? [:b] : [] }
     Reference.new
              .input_each_frame { |f| struck.call(f) + (pressing&.call(f) || []) }
-             .run(counting_program, frames: BETWEEN_DEATHS * times)
+             .run(counting_program(size:), frames: BETWEEN_DEATHS * times)
   end
 
   def test_dying_spends_one_go_and_starts_the_floor_again
@@ -101,6 +101,16 @@ class TestLives < Minitest::Test
 
     assert_equal 0, white_pixels(playing), "nothing is written over a game still being played"
     assert_operator white_pixels(over), :>, 20, "and GAME OVER is written over one that is not"
+  end
+
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S the words sit in the middle of its view window, 304 by 152
+  # at (8, 4), whose middle is (160, 80); on the Advance they sit in the middle of its 240 by 128.
+  def test_on_a_screen_that_holds_the_original_the_words_sit_in_the_middle_of_its_view
+    run = dying_over(4, size: [320, 200])
+    written = (0...320).to_a.product((0...160).to_a).select { |x, y| run.screen.pixel(x, y) == WHITE }
+
+    assert_in_delta 160, written.sum(&:first) / written.size.to_f, 4, "across"
+    assert_in_delta 80, written.sum(&:last) / written.size.to_f, 6, "down"
   end
 
   # START ON A FINISHED GAME BEGINS ANOTHER: the goes back to three and the score back to nothing.

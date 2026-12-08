@@ -52,6 +52,25 @@ class TestDeathCam < Minitest::Test
     refute_equal palette[Cam::GROUND], run.screen.pixel(2, Wolf3D::FirstPerson::VIEW_H), "and the bar stays"
   end
 
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, the ground covers all of it above the bar, frame and all
+  # (FizzleFade (0, 0, screenWidth, fadeheight), fadeheight being the screen less STATUSLINES), and
+  # the words go on one line, Write (0, 7, STR_SEEAGAIN): its first letter at (0, 56) and its "!" at
+  # the far right (wolf4sdl: wl_act2.cpp, A_StartDeathCam).
+  def test_on_a_screen_that_holds_the_original_the_words_go_on_one_line
+    run = played(frames: WORDS_UP, size: [320, 200])
+    art = Wolf3D::MenuArt.of(fixture.pictures)
+
+    assert_equal Cam::WORDS, run[:death_cam_stage]
+    assert_equal [palette[Cam::GROUND]], [[2, 2], [316, 2], [316, 158]].map { |x, y| run.screen.pixel(x, y) }.uniq,
+                 "the ground reaches the corners above the bar"
+    assert_equal art.picture(:tally_l, palette)[:data], square_on(run.screen, 0, 56, 16), "L at (0, 56)"
+    # The "!" is half a letter wide, but MenuArt hands its picture over a letter wide, so only its
+    # left half is read: the right half would be off the screen.
+    mark = art.picture(:tally_exclamation, palette)
+    assert_equal mark[:data].each_slice(mark[:width]).flat_map { |row| row.first(8) },
+                 square_on(run.screen, 312, 56, 8, 16), "and ! at the right edge"
+  end
+
   # THE ANGLE IS THE ORIGINAL'S FROM WHERE YOU STOOD WHEN YOU KILLED HIM, not from where you walked to.
   def test_you_are_set_down_in_front_of_him_facing_him
     run = played(frames: words_gone, walking: true)
@@ -118,27 +137,33 @@ class TestDeathCam < Minitest::Test
 
   def states = Behaviour.for(%i[schabbs])
 
+  # The +across+ by +down+ pixels of +screen+ with their corner at +x+, +y+.
+  def square_on(screen, x, y, across, down = across)
+    (0...down).flat_map { |row| (0...across).map { |col| screen.pixel(x + col, y + row) } }
+  end
+
   # How long the words stay up when nobody presses anything, and a pass to line up.
   def words_gone = WORDS_UP + Cam::WORDS_FOR
 
   # Stand the boss in front of the player, fire one shot at him on FIRED, and take him to one hit
   # point first so that it kills him.
-  def played(frames:, walking: false, guards: {}, menus: false, &keys)
+  def played(frames:, walking: false, guards: {}, menus: false, size: nil, &keys)
     script = keys || ->(f) { walking && f > DOWN - 40 ? [:l] : [] }
     Reference.new.input_each_frame { |f| f == FIRED ? [:b] + script.call(f) : script.call(f) }
-             .run(program(guards, menus), frames: frames)
+             .run(program(guards, menus, size), frames: frames)
   end
 
-  def program(guards, menus)
+  def program(guards, menus, size = nil)
     @programs ||= {}
-    @programs[[guards, menus]] ||= begin
+    @programs[[guards, menus, size]] ||= begin
       level = arena(side: 24, player: [PLAYER_X, ROW], things: { [BOSS_X, ROW] => Enemy[:schabbs].standing }.merge(guards))
-      art = menus && Wolf3D::MenuArt.of(fixture.pictures)
-      # With menus, the lettering is the menus' art, as it always is in the game (Wolf3D::GAME).
-      view_of(level, toughness: 1, lettering: art || nil) do |b, view, _|
-        menus_on = art && Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
+      art = (menus || size) && Wolf3D::MenuArt.of(fixture.pictures)
+      # With menus, the lettering is the menus' art, as it always is in the game (Wolf3D::GAME). A
+      # screen of another size is written in it too, so its words can be read picture by picture.
+      view_of(level, toughness: 1, lettering: art || nil, size: size) do |b, view, _|
+        menus_on = menus && Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
                                             settings: Wolf3D::Settings.new(sound: 1), starting_on: Wolf3D::Menus::PLAYING)
-        game_loop { art ? menus_on.update : view.update }
+        game_loop { menus_on ? menus_on.update : view.update }
       end
     end
   end

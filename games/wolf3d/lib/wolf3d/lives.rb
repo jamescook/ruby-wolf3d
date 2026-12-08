@@ -158,8 +158,10 @@ module Wolf3D
       # Where each line starts, to sit in the middle of the view, and its colour: worked out once
       # here, so painting them asks nothing of the font or the palette.
       font = VBlank::Graphics::Fonts.get(FONT)
-      @words_x = (FirstPerson::ACROSS - font.text_width(WORDS)) / 2
-      @again_x = (FirstPerson::ACROSS - font.text_width(AGAIN)) / 2
+      screen = ScreenLayout.of(@b)
+      @words_x = screen.view_x + ((screen.view_w - font.text_width(WORDS)) / 2)
+      @again_x = screen.view_x + ((screen.view_w - font.text_width(AGAIN)) / 2)
+      @eye_row = screen.view_y + screen.horizon
       @ink = Palette.game[INK]
 
       # The words, put up when the game ends and then left there. `redraw_on_change` decides how
@@ -171,8 +173,8 @@ module Wolf3D
     end
 
     def paint
-      @b.draw_text WORDS, @words_x, FirstPerson::HORIZON - ABOVE, @ink, font: FONT
-      @b.draw_text AGAIN, @again_x, FirstPerson::HORIZON + BELOW, @ink, font: FONT
+      @b.draw_text WORDS, @words_x, @eye_row - ABOVE, @ink, font: FONT
+      @b.draw_text AGAIN, @again_x, @eye_row + BELOW, @ink, font: FONT
     end
   end
 end

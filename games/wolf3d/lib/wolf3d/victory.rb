@@ -90,12 +90,14 @@ module Wolf3D
     end
 
     def paint
-      @b.draw_text WORDS, centred_x(WORDS), FirstPerson::HORIZON - ABOVE, colour, font: FONT
-      @b.draw_text AGAIN, centred_x(AGAIN), FirstPerson::HORIZON + BELOW, colour, font: FONT
+      @b.draw_text WORDS, centred_x(WORDS), eye_row - ABOVE, colour, font: FONT
+      @b.draw_text AGAIN, centred_x(AGAIN), eye_row + BELOW, colour, font: FONT
     end
 
-    # Where a line of words starts if it is to sit in the middle of the screen.
-    def centred_x(words) = (FirstPerson::ACROSS - font.text_width(words)) / 2
+    # Where a line of words starts if it is to sit in the middle of the view, and the view's eye line.
+    def centred_x(words) = layout.view_x + ((layout.view_w - font.text_width(words)) / 2)
+    def eye_row = layout.view_y + layout.horizon
+    def layout = ScreenLayout.of(@b)
     def font = VBlank::Graphics::Fonts.get(FONT)
     def colour = Palette.game[INK]
   end

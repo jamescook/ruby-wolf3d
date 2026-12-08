@@ -328,7 +328,8 @@ module Wolf3D
       # episode's name. A difficulty portrait is a FACE, the same shape as the bar's.
       HEADING = [152, 48].freeze
       GUN = [24, 16].freeze
-      # A letter of the screen between floors. The exclamation mark is half of one, a SLOT.
+      # A letter of the screen between floors. The exclamation mark, the apostrophe and the colon are
+      # half of one, a SLOT, as Vgagraph::SIZES has them.
       LETTER = [16, 16].freeze
       # BJ on the screen that says you won, which the words there are laid out around.
       BJ_WINS = [88, 88].freeze
@@ -369,7 +370,7 @@ module Wolf3D
       def other_size_of(name)
         return FACE if name.start_with?("face_", "difficulty_")
         return WEAPON if name.start_with?("episode_")
-        return LETTER if name.start_with?("tally_") && name != :tally_exclamation
+        return LETTER if name.start_with?("tally_") && !Vgagraph::SIZES.fetch(SLOT, []).include?(name)
 
         SLOT
       end

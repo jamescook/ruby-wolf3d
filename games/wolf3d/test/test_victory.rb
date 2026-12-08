@@ -34,6 +34,18 @@ class TestVictory < Minitest::Test
     assert_equal 0, ink_in_the_view(run)
   end
 
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S the words sit in the middle of its view window, 304 by
+  # 152 at (8, 4), whose middle is (160, 80).
+  def test_on_a_screen_that_holds_the_original_the_words_sit_in_the_middle_of_its_view
+    program = view_of(way_out_level, size: [320, 200])
+    run = Reference.new.input_each_frame { |f| f < WON_BY ? [:down] : [] }.run(program, frames: WON_BY + 2)
+    written = (0...320).to_a.product((0...160).to_a).select { |x, y| run.screen.pixel(x, y) == INK }
+
+    assert_operator written.size, :>, 100, "the words are up"
+    assert_in_delta 160, written.sum(&:first) / written.size.to_f, 4, "across"
+    assert_in_delta 80, written.sum(&:last) / written.size.to_f, 6, "down"
+  end
+
   private
 
   WON_BY = 20 # passes of walking backwards, which is further than one cell

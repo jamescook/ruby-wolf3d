@@ -70,7 +70,7 @@ module Wolf3D
 
     # Where a line of words starts to sit in the middle of the screen, on an even column.
     def centred(words)
-      x = (FirstPerson::ACROSS - width_of(words)) / 2
+      x = (ScreenLayout.of(@b).screen_w - width_of(words)) / 2
       x - (x % 2)
     end
 

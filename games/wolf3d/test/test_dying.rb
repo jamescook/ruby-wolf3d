@@ -28,9 +28,9 @@ class TestDying < Minitest::Test
   # +saving+ hands what a saved game keeps of it — whether you are dying, and which way the eye
   # looks — to a save record, and puts the death on buttons: A saves, B loads and L strikes. A load
   # paints the background again, which is the picture a loaded game would draw.
-  def dying_program(kill_x: 8.5, kill_y: 4.5, tear_free: true, saving: false)
+  def dying_program(kill_x: 8.5, kill_y: 4.5, tear_free: true, saving: false, size: nil)
     VBlank.game("DYING", consoles: %i[gba]) do
-      screen :bitmap, tear_free: tear_free
+      screen :bitmap, tear_free: tear_free, size: size
       lasting = Wolf3D::LastingState.new(build: self)
       sin = table :sin, (0...FP::TURN).map { |a| Math.sin(a * 2 * Math::PI / FP::TURN) }
       player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
@@ -62,7 +62,7 @@ class TestDying < Minitest::Test
         end
         dying.draw
       end
-    end.program
+    end.program(for_computer: !size.nil?)
   end
 
   def run_it(**) = Reference.new.run(dying_program(**), frames: FRAMES)
@@ -109,6 +109,37 @@ class TestDying < Minitest::Test
   # A frame's worth, twice over, has to finish inside the frames it is given.
   def test_it_is_spread_over_the_frames_it_says
     assert_operator Wolf3D::Fizzle::PER_FRAME * Wolf3D::Fizzle::FRAMES, :>=, Wolf3D::Fizzle::MODULUS - 1
+  end
+
+  # --- on a screen that holds the original's ----------------------------------------------
+
+  ORIGINAL = Wolf3D::ScreenLayout.for(320, 200)
+
+  # The same promise for the original's view, 304 by 152, whose prime and step are worked out
+  # rather than written down.
+  def test_the_step_reaches_every_pixel_of_the_originals_view_exactly_once
+    area = Wolf3D::Fizzle::Area.view(ORIGINAL)
+    seen = {}
+    at = 1
+    (area.modulus - 1).times do
+      at = (at * area.step) % area.modulus
+      seen[at] = true
+    end
+
+    assert_equal area.modulus - 1, seen.size, "every value below the prime, and none twice"
+    assert_operator area.modulus, :>, area.pixels, "which covers every pixel of the view"
+  end
+
+  # THE ORIGINAL DOTS OVER ITS VIEW WINDOW, 304 by 152 at (8, 4) (wolf4sdl: wl_game.cpp, Died, which
+  # fizzles over viewscreenx, viewscreeny, viewwidth and viewheight), and nothing round it.
+  def test_on_a_screen_that_holds_the_original_the_whole_view_window_goes_red
+    screen = Reference.new.run(dying_program(size: [320, 200]), frames: FRAMES).screen
+    across = (ORIGINAL.view_x...(ORIGINAL.view_x + ORIGINAL.view_w)).to_a
+    down = (ORIGINAL.view_y...(ORIGINAL.view_y + ORIGINAL.view_h)).to_a
+
+    assert across.product(down).all? { |x, y| screen.pixel(x, y) == RED }, "every pixel of the window"
+    assert_equal [GROUND], [[0, 0], [4, 100], [315, 100], [100, 2]].map { |x, y| screen.pixel(x, y) }.uniq,
+                 "and none of the border round it"
   end
 
   # --- turning to face what killed you ---------------------------------------------------

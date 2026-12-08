@@ -38,10 +38,16 @@ module Wolf3D
     REPLAY = 4     # he falls again, in front of you
     LAST_HOLD = 5  # ...and lies there a moment, and the episode is over
 
-    # The words, on two lines: at sixteen pixels a letter the one line would not fit.
+    # The words. The original writes them on one line, Write (0, 7, STR_SEEAGAIN), which is 320
+    # pixels wide and starts at row 56 (wolf4sdl: wl_act2.cpp, A_StartDeathCam; foreign.h). A
+    # screen that holds the original's does the same. On a narrower one, at sixteen pixels a letter
+    # the one line would not fit, so it goes on two.
+    ONE_LINE = "LET'S SEE THAT AGAIN!"
+    ONE_LINE_X = 0
+    ONE_LINE_Y = 7 * 8
     FIRST_LINE = "LET'S SEE"
     SECOND_LINE = "THAT AGAIN!"
-    PRINTED = Ractor.make_shareable((FIRST_LINE + SECOND_LINE).delete(" ").chars.uniq)
+    PRINTED = Ractor.make_shareable(ONE_LINE.delete(" ").chars.uniq)
 
     # The ground, the same as the screen between floors, and where the two lines sit on it.
     GROUND = 0x7f
@@ -69,6 +75,7 @@ module Wolf3D
     # is what a saved game holds, which the spot you killed him from is part of (gamestate.killx).
     def initialize(build:, player:, sines:, victory:, lettering:, lasting:)
       @b = build
+      @layout = ScreenLayout.of(build)
       @player = player
       @sines = sines
       @victory = victory
@@ -159,7 +166,7 @@ module Wolf3D
       @done = 0
 
       @picture = b.redraw_on_change(:death_cam_words) { paint }
-      @dots = Fizzle.new(build: b, colour: Palette.game[GROUND])
+      @dots = Fizzle.new(build: b, colour: Palette.game[GROUND], area: :above_bar)
       b.func(:death_cam_fizzle) { @dots.scatter_dots }
       b.func(:wait_death_cam, fast: false) { wait }
       b.func(:line_up_death_cam, fast: false) { line_up }
@@ -196,9 +203,13 @@ module Wolf3D
     end
 
     def paint
-      @b.fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, Palette.game[GROUND]
-      @lettering.write FIRST_LINE, @lettering.centred(FIRST_LINE), FIRST_Y
-      @lettering.write SECOND_LINE, @lettering.centred(SECOND_LINE), SECOND_Y
+      @b.fill_rect 0, 0, @layout.screen_w, @layout.bar_top, Palette.game[GROUND]
+      if @layout.holds_original?
+        @lettering.write ONE_LINE, ONE_LINE_X, ONE_LINE_Y
+      else
+        @lettering.write FIRST_LINE, @lettering.centred(FIRST_LINE), FIRST_Y
+        @lettering.write SECOND_LINE, @lettering.centred(SECOND_LINE), SECOND_Y
+      end
     end
 
     # BACK TO WHERE YOU STOOD, FACING HIM, and then as near as it will go. Then he falls again.

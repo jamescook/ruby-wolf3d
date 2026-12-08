@@ -40,38 +40,82 @@ module Wolf3D
   class Fizzle
     game_variables :lead, :lag, :lead_done, :lag_done, :spot, saved: false
 
-    ACROSS = FirstPerson::ACROSS
-    DOWN = FirstPerson::VIEW_H
-    PIXELS = ACROSS * DOWN
-
-    # THE STEP AND THE PRIME, worked out once and written down rather than computed at build
-    # time, because finding a primitive root needs the factors of MODULUS-1 and that is a lot of
-    # machinery to carry for two numbers that will never change. What they promise — that
-    # stepping from 1 reaches every value below MODULUS exactly once — is checked by a test, by
-    # walking the whole sequence, which needs no number theory to read.
+    # ### The area it dots over
     #
-    # MODULUS is the first prime above the number of pixels, so six of its values name a spot
-    # past the last one. See #scatter for where those six go.
-    MODULUS = 30_727
-    STEP = 15_363
+    # The original fizzles over the view when you die (wolf4sdl: wl_game.cpp, Died, over viewscreenx,
+    # viewscreeny, viewwidth and viewheight), and over the whole screen above the bar before the death
+    # cam's words (wl_act2.cpp, A_StartDeathCam). On the Advance the two are the same 240 by 128.
+    #
+    # THE STEP AND THE PRIME are worked out for the area's number of pixels. The prime is the first
+    # above it, so a few of its values name a spot past the last pixel; see #scatter for where those
+    # go. The step is the first primitive root from half the prime up. What the two promise, that
+    # stepping from 1 reaches every value below the prime exactly once, is checked by a test that
+    # walks the whole sequence, which needs no number theory to read.
+    Area = Data.define(:x, :y, :across, :down, :modulus, :step) do
+      def self.of(x:, y:, across:, down:)
+        modulus = across * down + 1
+        modulus += 1 until prime?(modulus)
+        step = (modulus - 1) / 2
+        step += 1 until primitive_root?(step, modulus)
+        new(x: x, y: y, across: across, down: down, modulus: modulus, step: step)
+      end
+
+      # The view, where a death fizzles.
+      def self.view(screen) = of(x: screen.view_x, y: screen.view_y, across: screen.view_w, down: screen.view_h)
+
+      # ...and the whole screen above the bar, where the death cam's does.
+      def self.above_bar(screen) = of(x: 0, y: 0, across: screen.screen_w, down: screen.bar_top)
+
+      def self.prime?(number) = (2..Integer.sqrt(number)).none? { |d| (number % d).zero? }
+
+      # Whether +step+ goes round every value below +modulus+: it does when no power of it that
+      # divides the cycle by a prime factor of it comes back to 1.
+      def self.primitive_root?(step, modulus)
+        prime_factors(modulus - 1).all? { |factor| step.pow((modulus - 1) / factor, modulus) != 1 }
+      end
+
+      def self.prime_factors(number)
+        (2..Integer.sqrt(number)).each_with_object([]) do |d, found|
+          next unless (number % d).zero?
+
+          found << d
+          number /= d while (number % d).zero?
+        end.then { |found| number > 1 ? found + [number] : found }
+      end
+
+      def pixels = across * down
+
+      # How many dots go on in a pass, so the whole area takes FRAMES passes.
+      def per_frame = ((modulus - 1) / FRAMES) + 1
+    end
 
     # How long a fizzle takes: one second, which is what the original spends on it (70 frames
-    # of its 70 a second, so sixty of this console's).
-    #
+    # of its 70 a second, so sixty of this console's). See the note at PER_FRAME.
+    FRAMES = 60
+
+    # The Advance's view, which its tests read.
+    ADVANCE = Area.view(ScreenLayout::ADVANCE)
+    ACROSS = ADVANCE.across
+    DOWN = ADVANCE.down
+    PIXELS = ADVANCE.pixels
+    MODULUS = ADVANCE.modulus
+    STEP = ADVANCE.step
+
     # COUNTED IN PASSES OF THE GAME LOOP rather than in frames, unlike everything else the game
     # moves by, and on purpose. Drawing belongs to the pass — which page it lands on is decided
     # by the pass, and the whole two-walker arrangement above rests on that. Putting it on the
     # clock would mean a late pass drew two or three batches at once, which is more drawing,
     # which makes the pass later still. So a game that cannot keep up takes a little longer over
     # it instead, which is the safe way round.
-    FRAMES = 60
-    PER_FRAME = ((MODULUS - 1) / FRAMES) + 1
+    PER_FRAME = ADVANCE.per_frame
 
     # +colour+ goes in here because a drawing verb has to be told its colour while the cartridge is
     # built, so a second colour is a second one of these. Each keeps variables of its own.
-    def initialize(build:, colour:)
+    def initialize(build:, colour:, area: :view)
       @b = build
       @colour = colour
+      screen = ScreenLayout.of(build)
+      @area = area == :view ? Area.view(screen) : Area.above_bar(screen)
       @lead = 1
       @lag = 1
       @lead_done = 0
@@ -89,25 +133,28 @@ module Wolf3D
     end
 
     # Has every dot gone on to both pictures?
-    def finished = @lag_done >= MODULUS - 1
+    def finished = @lag_done >= @area.modulus - 1
 
     # One pass of it.
     def scatter_dots
-      if @lead_done < MODULUS - 1
+      if @lead_done < @area.modulus - 1
         scatter(:lead)
-        @lead_done += PER_FRAME
+        @lead_done += @area.per_frame
       end
       # ...and last frame's dots again, onto the page that missed them.
-      if @lead_done > PER_FRAME
+      if @lead_done > @area.per_frame
         scatter(:lag)
-        @lag_done += PER_FRAME
+        @lag_done += @area.per_frame
       end
     end
 
     private
 
-    # HOW THE SIX OVERSHOOTS ARE KEPT OUT OF THE STATUS BAR. The prime is a few above the number
-    # of pixels, so six of its values name a spot one row below the view — and `inside` clips
+    # A place in the area, on the screen. An area at the screen's edge adds nothing.
+    def shifted(place, edge) = edge.zero? ? place : place + edge
+
+    # HOW THE FEW OVERSHOOTS ARE KEPT OUT OF THE STATUS BAR. The prime is a few above the number
+    # of pixels, so those values name a spot one row below the area — and `inside` clips
     # them for nothing, on both backends: `draw_rect_at` is a run-time position, the one kind
     # `inside` could not clip until the framework learned to hold it to the area (it used to
     # wrap onto the next row on the console instead of stopping, a framework bug that lived here
@@ -116,16 +163,17 @@ module Wolf3D
     # +which+ is :lead or :lag, settled while the cartridge is built, so each call steps one
     # walker and the other is not in its code at all.
     def scatter(which)
-      @b.inside(0, 0, ACROSS, DOWN) do
-        @b.repeat(PER_FRAME) do
+      a = @area
+      @b.inside(a.x, a.y, a.across, a.down) do
+        @b.repeat(a.per_frame) do
           if which == :lead
-            @lead = (@lead * STEP) % MODULUS
+            @lead = (@lead * a.step) % a.modulus
             @spot = @lead - 1
           else
-            @lag = (@lag * STEP) % MODULUS
+            @lag = (@lag * a.step) % a.modulus
             @spot = @lag - 1
           end
-          @b.draw_rect_at @spot % ACROSS, @spot / ACROSS, 1, 1, @colour
+          @b.draw_rect_at shifted(@spot % a.across, a.x), shifted(@spot / a.across, a.y), 1, 1, @colour
         end
       end
     end
