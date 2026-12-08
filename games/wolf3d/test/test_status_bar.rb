@@ -332,6 +332,28 @@ class TestStatusBar < Minitest::Test
                  "a score of nothing is five blanks and a single nought"
   end
 
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S the bar is the plate itself, whole and unsqueezed, at row
+  # 160, and each field is drawn where the original draws it (wolf4sdl: wl_agent.cpp): StatusDrawPic
+  # and LatchNumber take a column in 8-pixel cells and a row down the bar. The health is
+  # LatchNumber (21, 16, 3), the ammunition (27, 16, 2), the lives (14, 16, 1), and the gun
+  # StatusDrawPic (32, 8), drawn at the 48 by 24 it was painted.
+  def test_a_screen_that_holds_the_original_shows_the_whole_plate_and_its_places
+    run = Reference.new.run(view_of(arena, art: art, size: [320, 200]), frames: 2)
+    plate = pictures.picture(:status_bar)
+    plate_row = ->(y) { plate.rows[y].map { |ink| palette[ink] } }
+    shown_row = ->(y) { (0...320).map { |x| run.screen.pixel(x, 160 + y) } }
+
+    assert_equal plate_row.call(1), shown_row.call(1), "the plate's top, every column of it"
+    assert_equal plate_row.call(10)[0, 130], shown_row.call(10)[0, 130], "and its own labels, where they are painted"
+    assert_equal [1, 0, 0], (0...3).map { |n| numeral_at(run, (21 + n) * 8, 176, art) }, "the health"
+    assert_equal [nil, FP::START_AMMO], (0...2).map { |n| numeral_at(run, (27 + n) * 8, 176, art) }, "the ammunition"
+    assert_equal [Wolf3D::Lives::START], [numeral_at(run, 14 * 8, 176, art)], "the lives"
+    gun = pictures.picture(:pistol)
+    assert_equal gun.rows.flat_map { |row| row.map { |ink| palette[ink] } },
+                 (0...24).flat_map { |dy| (0...48).map { |dx| run.screen.pixel(256 + dx, 168 + dy) } },
+                 "the pistol, at the size it was painted"
+  end
+
   private
 
   # Which numeral picture is drawn at each place of a field, or nil where the blank one is.
@@ -431,7 +453,7 @@ class TestStatusBar < Minitest::Test
   def ground = palette[Bar::GROUND]
   def font = VBlank::Graphics::Fonts.get(Bar::FONT)
 
-  def view_of(level, art: nil) = super(level, bar_art: art)
+  def view_of(level, art: nil, size: nil) = super(level, bar_art: art, size: size)
 
   def look = Reference.new.run(view_of(arena), frames: 2)
 

@@ -19,7 +19,8 @@ module Wolf3D
   # WHAT IS STILL NOT THE GAME'S: the plate's own steel and its rules between the fields. The
   # ground is a flat fill of the plate's colour rather than the plate itself, because the plate
   # is 320 across and this screen is 240 and squeezing it turns its baked-in lettering to noise.
-  # Its texture and rules can be re-set at 240; that is the piece left.
+  # Its texture and rules can be re-set at 240; that is the piece left. A screen that holds the
+  # original's has the room, and draws the plate itself (see ORIGINAL_AT).
   #
   # IT IS PAINTED WHEN A FIELD CHANGES, AND NOT OTHERWISE, which is two decisions.
   #
@@ -117,6 +118,20 @@ module Wolf3D
     # and the original labels it with nothing either.
     def self.labelled = FIELDS.reject { |field| field.label.nil? }
 
+    # ### The original's places
+    #
+    # On a screen that holds the original's, with the game's own art, the bar is the plate itself,
+    # drawn whole and unsqueezed, labels and grooves and all, and each field is drawn where the
+    # original draws it. StatusDrawPic and LatchNumber take a column in 8-pixel cells and a row down
+    # the bar (wolf4sdl: wl_agent.cpp, DrawScore, DrawLives, DrawFace, DrawHealth, DrawAmmo, DrawKeys
+    # and DrawWeapon). The floor's number, LatchNumber (2, 16), is not drawn: this bar has no floor
+    # field.
+    CELL = 8
+    ORIGINAL_AT = Ractor.make_shareable({
+      score: [6 * CELL, 16], lives: [14 * CELL, 16], face: [17 * CELL, 4], health: [21 * CELL, 16],
+      ammo: [27 * CELL, 16], keys: [30 * CELL, 4], weapon: [32 * CELL, 8]
+    })
+
     # THE LEAST ROOM TO LEAVE AT EACH END OF THE BAR. The plate's own frame is ten columns and
     # there is no room for that here; two is enough that the first field does not start against
     # the edge of the screen.
@@ -211,6 +226,9 @@ module Wolf3D
       @screen = ScreenLayout.of(build)
       @across = @screen.screen_w
       @height = @screen.bar_h
+      # Ruby's true or false, settled while building: the whole plate at the original's places.
+      @whole_plate = !art.nil? && @screen.holds_original?
+      art = art.for_screen(@across) if @whole_plate
       @pictures = art && source.bar_pictures(build, art: art)
       # What to put in each field, by name.
       @shows = { score: player.score, lives: lives, health: player.health, ammo: player.ammo,
@@ -331,9 +349,12 @@ module Wolf3D
       return unless @art
 
       @pictures.declare_strips
+      @pictures.declare_plate if @whole_plate
     end
 
     def paint
+      return paint_whole_plate if @whole_plate
+
       @b.fill_rect 0, @top, @across, @height, colour(ground_index)
       draw_plate
       FIELDS.each do |field|
@@ -356,6 +377,21 @@ module Wolf3D
 
       @b.blit :"bar_label_#{field.name}", centred(field, @art.label_width(field.name)),
               @top + LABEL_ROW
+    end
+
+    # The plate as the original draws it, and every field on it (ORIGINAL_AT).
+    def paint_whole_plate
+      @b.blit :bar_plate, 0, @top
+      FIELDS.each { |field| draw_field(field) }
+    end
+
+    # Where +field+ is drawn: the original's place on the whole plate, or +x+ and +row+ down the bar
+    # as this bar lays it out.
+    def place(field, x, row)
+      return [x, @top + row] unless @whole_plate
+
+      across, down = ORIGINAL_AT.fetch(field.name)
+      [across, @top + down]
     end
 
     # The game's own steel where we have it, and the grey that stood in for it where we do not.
@@ -413,8 +449,8 @@ module Wolf3D
     # the number has not reached shows the blank one, which paints over the digit that was there,
     # as the original's LatchNumber draws N_BLANKPIC (wolf4sdl: wl_agent.cpp, LatchNumber).
     def draw_figure_in_numerals(field)
-      @b.draw_number @shows.fetch(field.name), centred(field, field.digits * @art.digit_width),
-                     @top + FIGURE_ROW, digits: field.digits, font: NUMERALS_FONT
+      x, y = place(field, centred(field, field.digits * @art.digit_width), FIGURE_ROW)
+      @b.draw_number @shows.fetch(field.name), x, y, digits: field.digits, font: NUMERALS_FONT
     end
 
     # The bar's numerals as a font: the row of them cut into its eleven pictures, the blank first
@@ -456,7 +492,7 @@ module Wolf3D
       # 24 pictures of 24 columns and 72 of 8 are the same columns counted differently.
       strip_routine(:_bar_face, :bar_faces, FACE_GROUP, @art.face_height)
       strip_routine(:_bar_weapon, :bar_weapons, WEAPON_GROUP, @art.weapon_height)
-      declare_rule
+      declare_rule unless @whole_plate
     end
 
     # The groove between two fields, as a picture and a routine that draws it wherever the
@@ -513,8 +549,8 @@ module Wolf3D
       # reads them: a face is `@art.face_width / FACE_GROUP` groups.
       groups = @art.face_width / FACE_GROUP
       @looks = @face * LOOKS * groups
-      top = @top + ((@height - @art.face_height) / 2)
-      groups.times { |g| draw_from_strip(:_bar_face, @looks + g, at(field) + (g * FACE_GROUP), top) }
+      x, top = place(field, at(field), (@height - @art.face_height) / 2)
+      groups.times { |g| draw_from_strip(:_bar_face, @looks + g, x + (g * FACE_GROUP), top) }
     end
 
     # HOW MANY FACES there are for how hurt you are, and how many looks each of them has. Both
@@ -534,9 +570,9 @@ module Wolf3D
 
       groups = @art.weapon_width / WEAPON_GROUP
       @gun = @shows.fetch(:weapon) * groups
-      top = @top + ((@height - @art.weapon_height) / 2)
+      x, top = place(field, at(field), (@height - @art.weapon_height) / 2)
       groups.times do |g|
-        draw_from_strip(:_bar_weapon, @gun + g, at(field) + (g * WEAPON_GROUP), top)
+        draw_from_strip(:_bar_weapon, @gun + g, x + (g * WEAPON_GROUP), top)
       end
     end
 
@@ -547,12 +583,12 @@ module Wolf3D
       return draw_key_blocks(field) unless @art
 
       keys = @shows.fetch(:keys)
-      top = @top + ((@height - (METALS.length * @art.key_height)) / 2)
+      x, top = place(field, at(field), (@height - (METALS.length * @art.key_height)) / 2)
 
       METALS.each_key.with_index do |name, n|
         slot = BarArt::BLANK
         slot = @art.key_slot(name) if carrying(keys, name)
-        draw_from_strip(:_bar_key, slot, at(field), top + (n * @art.key_height))
+        draw_from_strip(:_bar_key, slot, x, top + (n * @art.key_height))
       end
     end
 

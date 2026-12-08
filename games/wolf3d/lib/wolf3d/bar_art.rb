@@ -97,9 +97,13 @@ module Wolf3D
     # +plate+ is what the plate says (a Plate): measured off the copy's own plate where it is left
     # out, which a trimmed build does, or PLATE, which a whole build hands in with no +vgagraph+ at
     # all, since it reads no picture while building (see Source).
-    def initialize(vgagraph, plate: nil)
+    #
+    # +across+ is how wide the screen is that the bar is drawn across, which the weapons are shrunk
+    # by (#shrunk).
+    def initialize(vgagraph, plate: nil, across: FirstPerson::ACROSS)
       @vg = vgagraph
       @plate_facts = plate
+      @across = across
       @face_width, @face_height = Vgagraph::SIZES.fetch(:face_1a)
       @key_width, @key_height = Vgagraph::SIZES.fetch(:no_key)
       @digit_width, @digit_height = Vgagraph::SIZES.fetch(:blank_digit)
@@ -153,7 +157,16 @@ module Wolf3D
     # are kept, which is regular rather than a smear, and the four guns stay as far apart from
     # each other as they were — between a quarter and a half of any pair's pixels differ, at
     # either size. A player has to tell a chain gun from a machine gun, and that survives.
-    def shrunk(size) = (size * FirstPerson::ACROSS) / PLATE_WIDTH
+    def shrunk(size) = (size * [@across, PLATE_WIDTH].min) / PLATE_WIDTH
+
+    # The same art for a bar drawn across a screen +across+ wide.
+    def for_screen(across) = self.class.new(@vg, plate: @plate_facts, across: across)
+
+    # THE WHOLE PLATE, as the framework's `image` wants it, for a screen wide enough to show it
+    # unsqueezed.
+    def whole_plate(palette)
+      { width: plate.width, height: plate.height, data: plate.rows.flat_map { |row| row.map { |ink| palette[ink] } } }
+    end
 
     PLATE_WIDTH = Vgagraph::SIZES.fetch(:status_bar).first
 

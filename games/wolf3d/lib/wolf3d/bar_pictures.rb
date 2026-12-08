@@ -34,6 +34,12 @@ module Wolf3D
         cut = @art.rule(height, Palette.game)
         @b.image :bar_rule, width: cut[:width], height: cut[:height], data: cut[:data]
       end
+
+      # The whole plate, for a screen that holds the original's.
+      def declare_plate
+        cut = @art.whole_plate(Palette.game)
+        @b.image :bar_plate, width: cut[:width], height: cut[:height], data: cut[:data]
+      end
     end
 
     # THE PICTURES AS THE PACK HOLDS THEM (BarUnpacking.pieces).
@@ -55,6 +61,14 @@ module Wolf3D
         end
 
         declare_piece(:rule)
+      end
+
+      # The pack holds the bar's pieces made for the Advance's screen (BarUnpacking), with its guns
+      # shrunk to it, so a bar on a screen that holds the original's is refused rather than drawn
+      # with the wrong guns.
+      def declare_plate
+        raise ArgumentError, "The data pack holds the status bar for a screen 240 pixels wide. " \
+                             "Build the game with its pictures baked in to show the whole plate."
       end
 
       private
