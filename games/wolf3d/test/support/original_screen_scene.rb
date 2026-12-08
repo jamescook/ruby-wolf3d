@@ -22,13 +22,30 @@ module Wolf3DTest
 
     def self.floor_keys(frame) = frame <= WALK_FRAMES ? [:up] : [:right]
 
-    # The lift (Programs#lift): the lever is pulled on LEVER_FRAME, the screen between floors is up
-    # once the lift is in, and is held long enough to read before one press finishes its figures
-    # and another leaves it. LIFT_FRAMES is a few frames after that, back on the floor.
-    LEVER_FRAME = 2
+    # The lift (Programs#lift). The player starts on the cell before the lift's door, facing it: a
+    # press on OPEN_FRAME opens the door, and forward through WALK_IN, a step a frame, walks through
+    # it to the middle of the car, the lever a cell ahead. The lever is pulled on LEVER_FRAME. The
+    # screen between floors is up once the lift is in, and is held long enough to read before one
+    # press finishes its figures and another leaves it. LIFT_FRAMES is a few frames after that, on
+    # the next floor, and PLAYED_FRAMES a few seconds of play there: forward, a turn to the right,
+    # and forward again.
+    OPEN_FRAME = 20
+    WALK_IN = 50..73
+    LEVER_FRAME = 100
     TALLY_UP = LEVER_FRAME + Wolf3D::FirstPerson::LIFT_WAIT + 4
     LEAVE_FRAMES = [TALLY_UP + 90, TALLY_UP + 92].freeze
     LIFT_FRAMES = LEAVE_FRAMES.last + 10
+    PLAYED_FRAMES = LIFT_FRAMES + 150
+
+    def self.lift_keys(frame)
+      return [:a] if [OPEN_FRAME, LEVER_FRAME, *LEAVE_FRAMES].include?(frame)
+      return [:up] if WALK_IN.cover?(frame)
+      return [] if frame <= LIFT_FRAMES
+      return [:up] if frame <= LIFT_FRAMES + 45
+      return [:right] if frame <= LIFT_FRAMES + 65
+
+      [:up]
+    end
 
     # The menus (Programs#menus on the main menu, over two episodes): a press on New Game for the
     # episode list, and another on the first episode for the difficulties, each held a second.
@@ -37,22 +54,23 @@ module Wolf3DTest
 
     def self.menu_keys(frame) = MENU_PRESSES.include?(frame) ? [:a] : []
 
-    def self.lift_keys(frame) = [LEVER_FRAME, *LEAVE_FRAMES].include?(frame) ? [:a] : []
-
-    # The three programs, built over one release. Kept by whoever makes one: a test keeps it per
-    # Ractor, a film builds each once.
+    # The programs, built over one release. Kept by whoever makes one: a test keeps it per Ractor, a
+    # film builds each once.
     #
     # +pictures+ is where the menus' and the bar's art comes from: the made-up release's, which a test
-    # reads back, or a real copy's VGAGRAPH, which a film shows. The walls are the made-up release's
-    # either way.
+    # reads back, or a real copy's VGAGRAPH, which a film shows. +real+ takes the art, the walls and
+    # the lift's two floors from this machine's copy as well (Wolf3D.vgagraph, .vswap and .maps), so
+    # a film shows the game; the tests leave it off and play the made-up release.
     class Programs
       include Field
 
-      def initialize(pictures: nil)
-        @pictures = pictures
+      def initialize(pictures: nil, real: false)
+        @real = real
+        @pictures = pictures || (Wolf3D.vgagraph if real)
       end
 
       def fixture = @fixture ||= Wolf3D::Fixture::Release.new(set: "WL6", walls: (Wolf3D::Elevator::PULLED * 2) + 2)
+      def vswap = @vswap ||= @real ? Wolf3D.vswap : super
       def pictures = @pictures ||= fixture.pictures
       def menu_art = @menu_art ||= Wolf3D::MenuArt.of(pictures)
       def bar_art = @bar_art ||= Wolf3D::BarArt.of(pictures)
@@ -71,20 +89,38 @@ module Wolf3DTest
       # The screen that says you won, booted on, over a floor with a way out.
       def won = menus_over(floors_of(way_out_level), Wolf3D::Menus::WINNING)
 
-      # Two floors, the player standing in the first one's lift car facing its lever, with the view
-      # and the whole status bar. The screen between floors is written in the menus' art. The second
-      # floor has no lift, so a press that lands on it pulls nothing.
+      # Two floors with the view and the whole status bar, the player starting one cell back from
+      # the first one's lift, facing its door (lift_keys). The screen between floors is written in the
+      # menus' art. On the made-up release the first floor is a room with a door, a car and a lever
+      # laid out as the real first floor's are, and the second is an empty room; with +real+ they
+      # are the first two floors of this machine's copy, with everything that stands on them, and the
+      # pistol in your hands.
       def lift
-        floors = floors_of(lift_floor("one", 4, 8), arena(name: "two", player: [9, 3]), standing: false)
-        cartridge_of(floors, lettering: menu_art, bar_art: bar_art, size: SIZE)
+        floors = @real ? real_lift_floors : floors_of(lift_floor, arena(name: "two", player: [9, 3]), standing: false)
+        gun = Wolf3D::WeaponAtlas.new(vswap, palette) if @real
+        cartridge_of(floors, lettering: menu_art, bar_art: bar_art, gun_art: gun, size: SIZE)
       end
 
       private
 
-      # A walled room with a lift car at +x+, +y+, where the player stands facing east at the lever.
-      def lift_floor(name, x, y)
-        car = { [x + 1, y] => Wolf3D::Elevator::SWITCH, [x, y] => FLOOR + 1 }
-        arena(name: name, floor: FLOOR + 1, player: [x, y], cells: car)
+      # The made-up first floor: from the player east, a door, the car and the lever, with wall above
+      # and below the door and the car so it is a lift and not a doorway in the open.
+      def lift_floor(x = 4, y = 8)
+        cells = { [x + 1, y] => Wolf3D::Level::ELEVATOR_DOORS.first, [x + 2, y] => FLOOR + 1,
+                  [x + 3, y] => Wolf3D::Elevator::SWITCH }
+        walls = [x + 1, x + 2].flat_map { |at| [[at, y - 1], [at, y + 1]] }
+        arena(name: "one", floor: FLOOR + 1, player: [x, y], walls: walls, cells: cells)
+      end
+
+      # The copy's first two floors, the first started where lift_floor starts the made-up one: on
+      # the cell west of the door of the lift that goes on to the next floor, facing east.
+      def real_lift_floors
+        first, second = Wolf3D.maps[0], Wolf3D.maps[1]
+        lift = Wolf3D::Elevator.new(first)
+        lever = lift.levers.find do |at|
+          first.door?(at.x - 2, at.y) && first.wall_code(at.x - 1, at.y) != Wolf3D::Elevator::SECRET_CAR
+        end
+        floors_of(first.starting_at(lever.x - 3, lever.y, facing: :east), second)
       end
 
       def menus_over(floors, screen)
