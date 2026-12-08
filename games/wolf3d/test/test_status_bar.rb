@@ -338,7 +338,7 @@ class TestStatusBar < Minitest::Test
   # LatchNumber (21, 16, 3), the ammunition (27, 16, 2), the lives (14, 16, 1), and the gun
   # StatusDrawPic (32, 8), drawn at the 48 by 24 it was painted.
   def test_a_screen_that_holds_the_original_shows_the_whole_plate_and_its_places
-    run = Reference.new.run(view_of(arena, art: art, size: [320, 200]), frames: 2)
+    run = Reference.new.run(original_screen.floor, frames: 2)
     plate = pictures.picture(:status_bar)
     plate_row = ->(y) { plate.rows[y].map { |ink| palette[ink] } }
     shown_row = ->(y) { (0...320).map { |x| run.screen.pixel(x, 160 + y) } }
@@ -453,7 +453,10 @@ class TestStatusBar < Minitest::Test
   def ground = palette[Bar::GROUND]
   def font = VBlank::Graphics::Fonts.get(Bar::FONT)
 
-  def view_of(level, art: nil, size: nil) = super(level, bar_art: art, size: size)
+  def view_of(level, art: nil) = super(level, bar_art: art)
+
+  # The floor on a screen of the original's 320 by 200, as films/original_floor.rb shows it.
+  def original_screen = Ractor.current[:status_bar_original_screen] ||= Wolf3DTest::OriginalScreenScene::Programs.new
 
   def look = Reference.new.run(view_of(arena), frames: 2)
 

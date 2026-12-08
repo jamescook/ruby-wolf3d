@@ -156,7 +156,7 @@ class TestEpisodeEnd < Minitest::Test
   # picture is still where Victory puts it.
   def test_a_screen_that_holds_the_original_shows_its_layout_whole_and_still
     run = Reference.new.input_each_frame { |f| WonScene.keys(f) }
-    run.run(cartridge(:booted, size: [320, 200]), frames: WonScene::END_FRAME)
+    run.run(original_screen_won, frames: WonScene::END_FRAME)
     screen = window_pixels(run, ORIGINAL_WINDOW)
 
     pictures_at([0, 0], ORIGINAL_WINDOW).each do |name, x, y|
@@ -252,11 +252,16 @@ class TestEpisodeEnd < Minitest::Test
 
   def fixture = @fixture ||= Release.new(set: "WL6", walls: (Wolf3D::Elevator::PULLED * 2) + 2)
 
-  # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.
-  def cartridge(way, size: nil)
-    Ractor.current[:"episode_end_#{way}_#{size&.join('x')}"] ||= begin
+  # The screen that says you won on a screen of the original's 320 by 200, as films/original_won.rb
+  # shows it (OriginalScreenScene).
+  def original_screen_won
+    Ractor.current[:episode_end_original_screen] ||= Wolf3DTest::OriginalScreenScene::Programs.new.won
+  end
+
+  def cartridge(way)
+    Ractor.current[:"episode_end_#{way}"] ||= begin
       art = self.art
-      view_of(way_out_level, sound: 1, lettering: art, size: size) do |b, view, settings|
+      view_of(way_out_level, sound: 1, lettering: art) do |b, view, settings|
         menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, settings: settings,
                           starting_on: way == :booted ? Menus::WINNING : Menus::PLAYING)
         once = b.var :_test_once, 0

@@ -846,16 +846,16 @@ class TestMenus < Minitest::Test
     end
 
     # ...and the credits on a screen of the original's 320 by 200.
-    def on_the_credits_whole
-      Ractor.current[:menus_on_the_credits_whole] ||=
-        cartridge(episodes: 1, starting_on: Menus::CREDITS, size: [320, 200])
-    end
+    def on_the_credits_whole = whole_screen(Menus::CREDITS)
 
-    # ...and a cartridge on a screen of the original's 320 by 200 that starts on +screen+.
+    # ...and a cartridge on a screen of the original's 320 by 200 that starts on +screen+, as
+    # films/original_title.rb shows it (OriginalScreenScene).
     def whole_screen(screen, episodes: 1)
       (Ractor.current[:menus_whole_screens] ||= {})[[screen, episodes]] ||=
-        cartridge(episodes: episodes, starting_on: screen, size: [320, 200])
+        original_screen.menus(screen, episodes: episodes)
     end
+
+    def original_screen = Ractor.current[:menus_original_screen] ||= Wolf3DTest::OriginalScreenScene::Programs.new
 
     # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.
     def cartridge(episodes: 1, floors: floors_for(episodes), starting_on: Menus::NOTICE, size: nil)
