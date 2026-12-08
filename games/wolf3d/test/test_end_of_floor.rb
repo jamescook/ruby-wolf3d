@@ -36,11 +36,15 @@ class TestEndOfFloor < Minitest::Test
     Wolf3D::Floors.new([floor])
   end
 
+  # +size+ is a screen of another size than the Advance's, which builds for a computer (as
+  # Field#cartridge_of does), and +art+ the menu art to write the screen in, or nil for the
+  # framework's font.
   def tally_cartridge(kills:, kill_total:, secrets:, secret_total:, treasures:, treasure_total:,
-                      score:, keys:, index:, played:)
+                      score:, keys:, index:, played:, size: nil, art: nil)
     floors = one_empty_floor(index)
     VBlank.game("TALLY", consoles: %i[gba]) do
-      screen :bitmap, tear_free: true
+      screen :bitmap, tear_free: true, size: size
+      lettering = Wolf3D::BigLettering.new(build: self, art: art, printed: Tally::PRINTED, figures: true)
       player = Wolf3D::Player.declare(build: self, x: 8.5, y: 8.5, angle: 0)
       playthrough = Wolf3D::Playthrough.new(build: self, floors: floors, player: player,
                                             world: World.new(self))
@@ -50,7 +54,7 @@ class TestEndOfFloor < Minitest::Test
       view = Wolf3DTest::FloorTotalsView.new(build: self, kill: kill_total, secret: secret_total,
                                              treasure: treasure_total)
       tally = Tally.new(build: self, player: player, scoring: scoring, view: view, floors: floors,
-                        records: records, playthrough: playthrough)
+                        records: records, playthrough: playthrough, lettering: lettering)
       game_loop do
         if pressed(:l)
           player.kills = kills
@@ -62,18 +66,20 @@ class TestEndOfFloor < Minitest::Test
           tally.floor_finished
         elsif tally.showing == 1
           tally.update
+          tally.draw if size # Only the test of the picture draws it; the rest ask only for figures
         end
       end
-    end.program
+    end.program(for_computer: !size.nil?)
   end
 
   # The floor finished with those counts after +played+ passes on the clock, and then +pressing+
   # as the screen sits there. The clock starts over par unless a test says otherwise, so the
   # figures that count are only the ones a test names.
   def finish_floor(pressing: ->(_) { [] }, frames: COUNTED, kills: 0, kill_total: 0, secrets: 0, secret_total: 0,
-                   treasures: 0, treasure_total: 0, score: 0, keys: 0, index: 0, played: 90 * SECONDS)
+                   treasures: 0, treasure_total: 0, score: 0, keys: 0, index: 0, played: 90 * SECONDS,
+                   size: nil, art: nil)
     program = tally_cartridge(kills:, kill_total:, secrets:, secret_total:, treasures:, treasure_total:,
-                              score:, keys:, index:, played:)
+                              score:, keys:, index:, played:, size:, art:)
     Reference.new.input_each_frame { |f| pressing.call(f) + (f == LIFT_ARRIVES ? [:l] : []) }
              .run(program, frames: frames)
   end
@@ -314,7 +320,47 @@ class TestEndOfFloor < Minitest::Test
     assert_equal [0, 1, 3, 0], places
   end
 
+  # --- on a screen that holds the original's ---
+
+  # THE ORIGINAL'S PLACES, in its 8-pixel cells (wolf4sdl: wl_inter.cpp, LevelCompleted): Write
+  # (14, 2, "floor\ncompleted"), Write (14, 7, STR_BONUS), Write (16, 10, STR_TIME), Write (16, 12,
+  # STR_PAR), which is " par", and the three ratios, Write (9, 14), (5, 16) and (1, 18), each of which
+  # ends in a % at cell 37 (STR_RAT2KILL and the rest, foreign.h). The time is drawn from cell 26.
+  # Each is the first picture of its line, compared whole.
+  ORIGINAL_PLACES = {
+    tally_f: [112, 16],        # FLOOR
+    tally_c: [112, 32],        # COMPLETED
+    tally_b: [112, 56],        # BONUS
+    tally_t: [128, 80],        # TIME
+    tally_p: [144, 96],        # PAR, after its space
+    tally_k: [72, 112],        # KILL RATIO
+    tally_s: [40, 128],        # SECRET RATIO
+    tally_percent: [296, 112], # ...and its %
+    tally_0: [208, 96]         # The par time's first numeral
+  }.freeze
+
+  def test_a_screen_that_holds_the_original_writes_the_tally_at_its_places
+    screen = finish_floor(size: [320, 200], art: tally_art).screen
+
+    ORIGINAL_PLACES.each do |name, (x, y)|
+      assert_equal tally_art.picture(name, Wolf3D::Palette.game)[:data], picture_on(screen, x, y),
+                   "#{name} at #{x}, #{y}"
+    end
+    assert_equal Wolf3D::Palette.game[Tally::GROUND], screen.pixel(316, 150), "the ground reaches the right"
+  end
+
   private
+
+  def tally_art
+    Ractor.current[:end_of_floor_art] ||=
+      Wolf3D::MenuArt.of(Wolf3D::Fixture::Release.new(set: "WL6", walls: (Wolf3D::Elevator::PULLED * 2) + 2).pictures)
+  end
+
+  # The 16 by 16 square of +screen+ with its corner at +x+, +y+.
+  def picture_on(screen, x, y)
+    side = Wolf3D::BigLettering::LETTER
+    (0...side).flat_map { |row| (0...side).map { |col| screen.pixel(x + col, y + row) } }
+  end
 
   # Which of the ten numeral pictures is drawn with its corner at +x+, +y+, or nil for none.
   def numeral_at(screen, x, y)

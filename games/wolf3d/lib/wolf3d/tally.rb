@@ -124,6 +124,36 @@ module Wolf3D
     CLOCK_X = RIGHT_X - (5 * LETTER)
     GAP = 8
 
+    # ### The original's places
+    #
+    # A screen that holds the original's writes the screen where LevelCompleted does (wolf4sdl:
+    # wl_inter.cpp), whose Write takes 8-pixel cells and gives a letter two of them. On the Advance
+    # the places above fit the words into 240 columns instead.
+    #
+    # BJ's picture at (0, 16), L_GUYPIC, is not drawn: it is not one of the pictures the data pack
+    # carries.
+    module Original
+      CELL = 8
+      FLOOR = [14 * CELL, 2 * CELL].freeze         # Write (14, 2, "floor\ncompleted")
+      COMPLETED = [14 * CELL, 4 * CELL].freeze     # ...its second line
+      FLOOR_NUMBER = [26 * CELL, 2 * CELL].freeze  # Write (26, 2, itoa (mapon + 1))
+      BONUS = [14 * CELL, 7 * CELL].freeze         # Write (14, 7, STR_BONUS "     0")
+      BONUS_ENDS = 36 * CELL                       # Write (36 - strlen * 2, 7, bonus)
+      TIME = [16 * CELL, 10 * CELL].freeze         # Write (16, 10, STR_TIME)
+      PAR = [18 * CELL, 12 * CELL].freeze          # Write (16, 12, " par"), after its space
+      CLOCK_X = 26 * CELL                          # The time at row 10 and par at row 12, from cell 26
+      # Write (9, 14, STR_RAT2KILL) and the two under it, each "... ratio    %" with the % at cell 37,
+      # where a figure ends too (RATIOXX).
+      RATIOS = Ractor.make_shareable({ kill: [9 * CELL, 14 * CELL], secret: [5 * CELL, 16 * CELL], treasure: [1 * CELL, 18 * CELL] })
+      RATIO_WORD = " RATIO"
+      PERCENT_X = 37 * CELL
+      # A secret floor: Write (14, 4, "secret floor\n completed!") and Write (10, 16, "15000 bonus!").
+      SECRET_FLOOR = [14 * CELL, 4 * CELL].freeze
+      SECRET_COMPLETED = [16 * CELL, 6 * CELL].freeze
+      SECRET_BONUS = [10 * CELL, 16 * CELL].freeze
+      SECRET_BONUS_DIGITS = 5
+    end
+
     # +view+ is what the floor held (its kill_total, secret_total and treasure_total) and which
     # lever called the lift (its lift_secret), and +playthrough+ which floor is being played. Each
     # is read through its owner as the screen goes up, never copied while the game is set up, so
@@ -133,6 +163,7 @@ module Wolf3D
     def initialize(build:, player:, scoring:, view:, floors:, playthrough:, records:,
                    lettering: BigLettering.new(build:, art: nil, printed: []), sounds: nil)
       @b = build
+      @layout = ScreenLayout.of(build)
       @sounds = sounds
       @player = player
       @scoring = scoring
@@ -329,13 +360,64 @@ module Wolf3D
     end
 
     def paint
-      @b.fill_rect 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H, colour(GROUND)
-      if @no_percentages[@playthrough.floor] == 1
+      @b.fill_rect 0, 0, @layout.screen_w, @layout.bar_top, colour(GROUND)
+      if @layout.holds_original?
+        paint_at_original_places
+      elsif @no_percentages[@playthrough.floor] == 1
         draw_secret_floor
       else
         draw_floor_figures
       end
     end
+
+    # The screen as LevelCompleted lays it out (Original).
+    def paint_at_original_places
+      if @no_percentages[@playthrough.floor] == 1
+        draw_original_secret_floor
+      else
+        draw_original_floor_figures
+      end
+    end
+
+    def draw_original_floor_figures
+      write_at FLOOR.strip, Original::FLOOR
+      @lettering.draw_figure @floor_number[@playthrough.floor], *Original::FLOOR_NUMBER, digits: @floor_digits
+      write_at HEADING, Original::COMPLETED
+      write_at BONUS, Original::BONUS
+      @lettering.draw_figure @shown_bonus, Original::BONUS_ENDS - (BONUS_DIGITS * LETTER), Original::BONUS[1],
+                             digits: BONUS_DIGITS
+      write_at TIME, Original::TIME
+      draw_original_clock @minutes, @seconds, Original::TIME[1]
+      write_at PAR, Original::PAR
+      draw_original_clock @par_seconds[@playthrough.floor] / 60, @par_seconds[@playthrough.floor] % 60,
+                          Original::PAR[1]
+      RATIOS.each_with_index do |(name, label), row|
+        x, y = Original::RATIOS.fetch(name)
+        @lettering.write label + Original::RATIO_WORD, x, y
+        if @stage >= COUNTING_KILLS + row
+          @lettering.draw_figure @shown[name], Original::PERCENT_X - (3 * LETTER), y, digits: 3
+        end
+        @lettering.write "%", Original::PERCENT_X, y
+      end
+    end
+
+    # The original's time: two numerals, a colon eight pixels wide, and two more.
+    def draw_original_clock(minutes, seconds, y)
+      x = Original::CLOCK_X
+      @lettering.draw_figure minutes, x, y, digits: 2, zeros: true
+      @lettering.write ":", x + (2 * LETTER), y
+      @lettering.draw_figure seconds, x + (2 * LETTER) + (LETTER / 2), y, digits: 2, zeros: true
+    end
+
+    def draw_original_secret_floor
+      write_at SECRET_HEADING, Original::SECRET_FLOOR
+      write_at "#{HEADING}!", Original::SECRET_COMPLETED
+      x, y = Original::SECRET_BONUS
+      @lettering.draw_figure @shown_bonus, x, y, digits: Original::SECRET_BONUS_DIGITS
+      @lettering.write "#{BONUS}!", x + ((Original::SECRET_BONUS_DIGITS + 1) * LETTER), y
+    end
+
+    def write_at(words, (x, y)) = @lettering.write(words, x, y)
 
     def draw_floor_figures
       left = @lettering.centred(FLOOR + ("0" * @floor_digits))
