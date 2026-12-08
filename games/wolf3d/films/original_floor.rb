@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A FLOOR ON A SCREEN OF THE ORIGINAL'S 320 BY 200: the view in the original's window, framed as
+# A floor on the original's screen of 320 by 200: the view in the original's window, framed as
 # DrawPlayBorder frames it, with the original's field of view, and the whole status bar plate under
 # it with each field where the original draws it. A walk forward, then a turn. Played on the
 # interpreter, built as test_status_bar.rb builds it (OriginalScreenScene), with this machine's

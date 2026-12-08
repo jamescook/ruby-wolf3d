@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Wolf3D
-  # THE FRAME ROUND A VIEW SMALLER THAN THE SCREEN, as the original draws it while you play (wolf4sdl:
+  # The frame round a view smaller than the screen, as the original draws it while you play (wolf4sdl:
   # wl_game.cpp, DrawPlayBorder). The screen above the bar is the border colour, VIEWCOLOR (wl_menu.h),
   # and the window is cut into it with a dark line along its top and left and a light one along its
   # bottom and right, so it looks sunk into the frame.
@@ -11,7 +11,8 @@ module Wolf3D
   #
   # The original fills the window as well. Here the view paints every pixel of it each pass, so the
   # frame is painted round the window and never over it. Like the bar, it is painted when the game
-  # starts and again after another screen has had the picture (#painted_over), and not otherwise.
+  # starts and again after another screen has had the picture (#painted_over): a menu, the screen
+  # between floors, or the death cam's words.
   class PlayBorder
     # The colour round the view, which the original's border lines are counted from.
     VIEW_COLOR = 0x7f

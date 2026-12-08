@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# THE SCREEN THAT SAYS YOU WON, ON A SCREEN OF THE ORIGINAL'S 320 BY 200: its layout whole and still
-# (wl_inter.cpp, Victory), where the Advance's 240 by 160 drifts across it. Played on the
+# The screen that says you won, on the original's screen of 320 by 200: its layout whole and still
+# (wolf4sdl: wl_inter.cpp, Victory), where the Advance's 240 by 160 drifts across it. Played on the
 # interpreter, built as test_episode_end.rb builds it (OriginalScreenScene), with this machine's
 # copy's pictures:
 #

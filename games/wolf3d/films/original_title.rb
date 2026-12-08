@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# THE TITLE ON A SCREEN OF THE ORIGINAL'S 320 BY 200, whole and still: every column and every row
+# The title on the original's screen of 320 by 200, whole and still: every column and every row
 # of it, where the Advance's 240 by 160 drifts across a picture cut to 160 rows. Played on the
 # interpreter, built as test_menus.rb builds it (OriginalScreenScene), with this machine's copy's
 # pictures:

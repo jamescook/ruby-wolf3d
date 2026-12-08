@@ -162,7 +162,7 @@ module Wolf3D
     # The same art for a bar drawn across a screen +across+ wide.
     def for_screen(across) = self.class.new(@vg, plate: @plate_facts, across: across)
 
-    # THE WHOLE PLATE, as the framework's `image` wants it, for a screen wide enough to show it
+    # The whole plate, as the framework's `image` wants it, for the original's screen, which shows it
     # unsqueezed.
     def whole_plate(palette)
       { width: plate.width, height: plate.height, data: plate.rows.flat_map { |row| row.map { |ink| palette[ink] } } }
