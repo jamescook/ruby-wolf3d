@@ -10,9 +10,10 @@ module Wolf3D
   # Any other screen gets a layout fitted to it. On the Advance's 240 by 160 the view takes the whole
   # width, and a bar of 32 rows takes the bottom, a fifth of the screen as the original's is. The
   # screens painted for the whole of the original's screen (the title, the credits, the victory
-  # screen) drift a window over their pictures there; on 320 by 200 they are shown whole. A screen
-  # bigger than the original's is fitted too. The original scales its pictures up to such a screen
-  # (wolf4sdl: id_vl.cpp, scaleFactor), which this layout does not do.
+  # screen) drift a window over their pictures there; on 320 by 200 they are shown whole.
+  #
+  # The original's places hold at exactly 320 by 200 and nowhere else, and that is the whole of
+  # it: on DOS the game sets mode 13h, 320 by 200, and never runs on any other screen.
   #
   # Every place is in the screen's pixels. +view_x+ and +view_y+ are the window's top left, and
   # +view_w+ and +view_h+ its size; +bar_top+ is the bar's first row and +bar_h+ how many it takes.

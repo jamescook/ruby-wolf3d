@@ -49,9 +49,8 @@ class TestScreenLayout < Minitest::Test
     assert layout.original_screen?
   end
 
-  # A screen bigger than the original's is not laid out as the original: the original scales its
-  # pictures up to such a screen (wolf4sdl: id_vl.cpp, scaleFactor), and the places here are the
-  # original's at 320 by 200 alone. So 640 by 480 is fitted, as the Advance's screen is.
+  # The original's places are its places on mode 13h, 320 by 200, the one screen the game ran on
+  # under DOS. Any other screen is fitted, as the Advance's is, a bigger one included.
   def test_a_screen_bigger_than_the_originals_is_fitted
     layout = Layout.for(640, 480)
 
