@@ -94,11 +94,11 @@ module Wolf3DTest
       # menus' art. On the made-up release the first floor is a room with a door, a car and a lever
       # laid out as the real first floor's are, and the second is an empty room; with +real+ they
       # are the first two floors of this machine's copy, with everything that stands on them, and the
-      # pistol in your hands.
-      def lift
+      # pistol in your hands. +size+ nil is the Advance's screen.
+      def lift(size: SIZE)
         floors = @real ? real_lift_floors : floors_of(lift_floor, arena(name: "two", player: [9, 3]), standing: false)
         gun = Wolf3D::WeaponAtlas.new(vswap, palette) if @real
-        cartridge_of(floors, lettering: menu_art, bar_art: bar_art, gun_art: gun, size: SIZE)
+        cartridge_of(floors, lettering: menu_art, bar_art: bar_art, gun_art: gun, size: size)
       end
 
       private

@@ -445,7 +445,9 @@ module Wolf3D
       kind = Doors::FACE
       kind = Doors::ELEVATOR if code == Level::ELEVATOR_DOORS[0] || code == Level::ELEVATOR_DOORS[1]
       kind = Doors::LOCKED if code >= Level::LOCKED_DOORS.first && code <= Level::LOCKED_DOORS.last
-      @pack[:door_picture][at] = first_door + kind + (code & 1)
+      # The second, darker picture for a panel across x, which is met looking east or west, and the
+      # first for one across y (Doors#picture_for).
+      @pack[:door_picture][at] = first_door + kind + 1 - (code & 1)
       @pack[:door_across][at] = code & 1
       lock = 0
       # The locked codes run in pairs, gold's then silver's (Level#lock_at).

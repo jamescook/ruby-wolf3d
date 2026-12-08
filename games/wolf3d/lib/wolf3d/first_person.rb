@@ -1783,15 +1783,21 @@ module Wolf3D
       # the moment it meets a wall, which is well before the last crossing it is allowed: over
       # the first floor a ray crosses four and a bit grid lines, so the ceiling is generous and
       # costs nothing.
+      #
+      # `side` is also which of a wall's two pictures the face wears, as an offset from its first.
+      # A step in x crosses a line running north and south, and the original draws that face with
+      # the second, darker picture, vertwall; a step in y crosses one running east and west, drawn
+      # with the first, horizwall (wolf4sdl: wl_draw.cpp, HitVertWall and HitHorizWall; wl_main.cpp,
+      # SetupWalls).
       b.repeat(CROSSINGS, stop_when: @hit == 1) do
         if @sidex < @sidey
           @sidex += @deltax
           @walked += @stepmx
-          @side = 0
+          @side = WallAtlas::DARK
         else
           @sidey += @deltay
           @walked += @stepmy
-          @side = 1
+          @side = WallAtlas::LIT
         end
         @cell = @this_floor.cell(@walked)
         if @cell > 0
@@ -1817,7 +1823,7 @@ module Wolf3D
       # back and what is left reaches the surface itself. A door has already worked out its own
       # distance, because its panel does not stand on a grid line.
       if @isdoor == 0
-        if @side == 0
+        if @side == WallAtlas::DARK # a step in x
           @dist = @sidex - @deltax
         else
           @dist = @sidey - @deltay
@@ -1982,7 +1988,7 @@ module Wolf3D
       if @isdoor == 1
         strip(col, (@wall * TEX) + texture_column)
       else
-        if @side == 0
+        if @side == WallAtlas::DARK # a face running north and south, so along it is y
           @wallx = @player.y + (@dist * @dy)
         else
           @wallx = @player.x + (@dist * @dx)

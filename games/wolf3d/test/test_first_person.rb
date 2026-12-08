@@ -59,6 +59,30 @@ class TestFirstPerson < Minitest::Test
     assert_equal 64, atlas.slice_for(code, Wolf3D::WallAtlas::DARK)
   end
 
+  # Which of a wall's two pictures shows is the original's rule (wolf4sdl: wl_main.cpp, SetupWalls,
+  # horizwall[i] = (i-1)*2 and vertwall[i] = (i-1)*2+1; wl_draw.cpp, HitVertWall draws vertwall
+  # and HitHorizWall horizwall). A ray that crosses a line running north and south, so a wall seen
+  # looking east or west, wears the second, darker picture; looking north or south, the first.
+  def test_a_wall_seen_looking_east_wears_its_second_picture_and_north_its_first
+    code = Wolf3D::Fixture::Release::WALL
+    first, second = [0, 1].map { |face| page_colour(((code - 1) * 2) + face) }
+
+    assert_equal [true, false], shows?(facing_middle(:east), second, first), "looking east, the second"
+    assert_equal [true, false], shows?(facing_middle(:north), first, second), "looking north, the first"
+  end
+
+  # A door follows the same rule (wl_draw.cpp, HitVertDoor draws DOORWALL+1 and HitHorizDoor
+  # DOORWALL). An even code is a door the original calls vertical, in a corridor running east and
+  # west (wl_game.cpp, SetupGameLevel: SpawnDoor (x, y, 1, ...)), met looking east.
+  def test_a_door_seen_looking_east_wears_the_second_door_picture
+    door = { [11, 8] => Wolf3D::Level::DOORS.first }
+    walls = [[11, 7], [11, 9]]
+    doorwall = Wolf3D::Vswap.new(fixture.files["VSWAP"]).wall_count - Wolf3D::Doors::DOOR_PICTURES
+
+    assert_equal [true, false], shows?(facing_middle(:east, cells: door, walls: walls), page_colour(doorwall + 1),
+                                       page_colour(doorwall))
+  end
+
   def test_it_draws_a_ceiling_a_floor_and_walls_between_them
     run = Reference.new.run(view_program, frames: 3)
 
@@ -203,6 +227,22 @@ class TestFirstPerson < Minitest::Test
       (0...FP::HORIZON).find { |y| run.screen.pixel(x, y) != FP::CEILING }
     end
   end
+
+  # The colour the made-up release paints VSWAP page +page+ in. Each page is one ink with a dark
+  # border and a lighter diagonal, so a pixel off both says which page it is.
+  def page_colour(page) = Wolf3D::Palette.game[Wolf3D::Vswap.new(fixture.files["VSWAP"]).wall(page).column(2)[5]]
+
+  # The colours down the middle of the view, a few rows either side of the eye line, stood at
+  # (8, 8) of the walled field facing +facing+, with +cells+ and +walls+ laid on it. A run of rows
+  # rather than one pixel, because one pixel can land on a picture's diagonal.
+  def facing_middle(facing, cells: {}, walls: [])
+    program = view_of(arena(facing: facing, cells: cells, walls: walls), standing: false)
+    screen = Reference.new.run(program, frames: 3).screen
+    ((FP::HORIZON - 6)..(FP::HORIZON + 6)).map { |y| screen.pixel(FP::ACROSS / 2, y) }
+  end
+
+  # Whether +colours+ hold +wanted+, and whether they hold +other+.
+  def shows?(colours, wanted, other) = [colours.include?(wanted), colours.include?(other)]
 
   # NO CONSOLE TEST OF THE SAME WALK, and that is a decision rather than an omission. The console
   # does not start counting frames where the interpreter does — it powers on and runs the

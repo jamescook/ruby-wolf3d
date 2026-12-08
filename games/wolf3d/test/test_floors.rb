@@ -239,6 +239,28 @@ class TestFloors < Minitest::Test
     assert_equal Wolf3D::Palette.game[0], run.screen.pixel(160, 3), "and the frame's dark line is back"
   end
 
+  # In the car facing east you see the lever's panel, and once pulled the panel with the lever
+  # down: wall 21's second picture and then wall 22's (wolf4sdl: wl_draw.cpp, HitVertWall draws
+  # vertwall, (i-1)*2+1; wl_agent.cpp, Cmd_Use turns the lever into the next wall code). A lever
+  # can be pulled only looking east or west, so the original never shows either first picture,
+  # and wall 22's first is a blank.
+  def test_in_the_car_you_see_the_lever_and_then_the_lever_pulled
+    program = cartridge_of(two_floors_with_a_lift, drawing: true)
+    # A run of rows down the middle, since one pixel can land on a picture's diagonal.
+    middle = ->(run) { ((FP::HORIZON - 6)..(FP::HORIZON + 6)).map { |y| run.screen.pixel(FP::ACROSS / 2, y) } }
+    standing = middle.call(Reference.new.run(program, frames: 3))
+    pulled = middle.call(Reference.new.input_each_frame { |f| f == 2 ? [:a] : [] }.run(program, frames: 6))
+    lever, pulled_lever = [EL::SWITCH, EL::PULLED].map { |code| page_colour(((code - 1) * 2) + 1) }
+    blank = page_colour((EL::PULLED - 1) * 2)
+
+    assert_includes standing, lever, "the lever"
+    assert_includes pulled, pulled_lever, "and the lever pulled"
+    refute_includes pulled, blank, "and never the blank first picture"
+  end
+
+  # The colour the made-up release paints VSWAP page +page+ in, off its border and its diagonal.
+  def page_colour(page) = Wolf3D::Palette.game[Wolf3D::Vswap.new(fixture.files["VSWAP"]).wall(page).column(2)[5]]
+
   # --- what you carry down the lift ---
   #
   # FINISHING A FLOOR TAKES YOUR KEYS AND NOTHING ELSE OF YOURS. In the original that is the

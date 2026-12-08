@@ -15,7 +15,7 @@ module Wolf3D
   # and its panel runs north-south.
   class Doors
     # Which way a panel runs, named by the grid lines it is parallel to. A panel running
-    # north-south is met by a ray crossing in x, which is the side the walk already calls 0.
+    # north-south is met by a ray crossing in x.
     ACROSS_X = 0
     ACROSS_Y = 1
 
@@ -48,10 +48,11 @@ module Wolf3D
       @number[[x, y]]
     end
 
-    # The VSWAP picture a door wears. A panel running north-south wears the lit one and a panel
-    # running east-west the darker one, which is the same trick every wall in the game uses to
-    # tell you which way a face is turned.
-    def picture_for(door) = @first_door_picture + door.picture + door.across
+    # The VSWAP picture a door wears. A panel running north-south, met looking east or west, wears
+    # the second, darker one, and a panel running east-west the first: the rule every wall in the
+    # game follows to tell you which way a face is turned (wolf4sdl: wl_draw.cpp, HitVertDoor draws
+    # DOORWALL+1 and HitHorizDoor DOORWALL).
+    def picture_for(door) = @first_door_picture + door.picture + (door.across == ACROSS_X ? 1 : 0)
 
     # The pictures a level needs on top of its walls: every door's own, and the jamb.
     def pictures
