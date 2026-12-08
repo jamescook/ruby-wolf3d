@@ -11,7 +11,7 @@ module Wolf3D
   #
   # THE OTHER HALF ARE ADLIB EFFECTS: walking into a wall, picking something up, a locked door, the
   # knife, the player's own death and the screen between floors. Those are recipes for a synthesiser
-  # chip. Opl2 plays each one while the cartridge is built, and here it is a recording like any other.
+  # chip. AdlibEffectPlayer plays each one while the cartridge is built, and here it is a recording like any other.
   # See #declare_adlib_effects.
   #
   # WHICH CHUNK IS WHICH is the original's own table (wl_main.cpp, wolfdigimap) rather than

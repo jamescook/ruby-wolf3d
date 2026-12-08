@@ -3,7 +3,7 @@
 module Wolf3D
   # THE MUSIC, read from AUDIOT. A track is not a recording. It is a log of what the game wrote to
   # the AdLib card: which register, what value, and how many ticks to wait before the next write. So
-  # it is a good deal closer to a MIDI file than to sound, and Opl2Track plays it through the chip.
+  # it is a good deal closer to a MIDI file than to sound, and OPL2Track plays it through the chip.
   #
   # AFTER THE THREE RUNS OF SOUND EFFECTS, which is what AdlibSounds reads, come the tracks. Each is
   # two bytes saying how long the log is, the log at four bytes a write, and then a few dozen bytes
@@ -19,11 +19,24 @@ module Wolf3D
     # (audiowl6.h) LASTMUSIC: how many tracks the original names.
     TRACKS = 27
 
+    # The ticks of a track's waits are 700 a second (id_sd.cpp, SDL_IMFMusicPlayer), where other
+    # games' files of this format run at 560. Getting that wrong plays every track at the wrong
+    # speed, and it sounds like a poor conversion rather than a wrong constant.
+    TICKS_PER_SECOND = 700
+    STEPS_PER_TICK = OPL2Track::STEP_RATE / TICKS_PER_SECOND
+
+    # Samples a second, by what plays them. A byte at the rate sound effects use is static and a
+    # muffle when it is music; the console can afford this much, and a computer the most a speaker
+    # takes. Both divide OPL2Track::STEP_RATE, which is the computer's: there a sample is one step
+    # of the chip, and on the console two, averaged.
+    CONSOLE_SAMPLE_RATE = 22_050
+    COMPUTER_SAMPLE_RATE = 44_100
+
     # EACH TRACK'S TWO NUMBERS, by its number, counted off the six episodes and the shareware with
     # tools/count_music.rb (the original's source says neither; both releases keep the same tracks,
     # the shareware fewer of them). TICKS is how long it runs, which a data pack sizes its room by;
     # LOUDEST how far from nought its loudest step goes, which a recording is scaled by
-    # (Opl2Track.loudest). They are the chip's as it is: a change to what Opl2::Operator or Opl2Track
+    # (OPL2Track.loudest). They are the chip's as it is: a change to what OPL2::Operator or OPL2Track
     # plays is counted again.
     TICKS = [42_893, 46_443, 47_777, 56_026, 41_853, 45_921, 57_410, 40_400, 40_474, 45_593, 7568, 45_997, 80_421,
              45_774, 49_609, 38_633, 14_095, 56_288, 50_705, 55_779, 57_728, 48_472, 80_381, 13_248, 14_153, 46_344,
@@ -59,7 +72,8 @@ module Wolf3D
       path = File.join(Wolf3D.home, RECORDINGS_DIR, "#{Digest::SHA256.hexdigest(fingerprint(number, rate))}.pcm")
       return File.binread(path) if File.exist?(path)
 
-      pcm = Opl2Track.render(writes(number), rate: rate, loudest: LOUDEST[number]).pack("c*")
+      pcm = OPL2Track.render(writes(number), rate: rate, loudest: LOUDEST[number], ticks_per_second: TICKS_PER_SECOND)
+                     .pack("c*")
       FileUtils.mkdir_p(File.dirname(path))
       unfinished = "#{path}.#{Process.pid}.#{Ractor.current.object_id}"
       File.binwrite(unfinished, pcm)
@@ -69,9 +83,10 @@ module Wolf3D
 
     private
 
+    # The chip's two files are VBlank's, so a VBlank that plays differently makes each one again.
     def fingerprint(number, rate)
-      code = %w[opl2 opl2_track adlib_music].map { |file| File.read(File.join(__dir__, "#{file}.rb")) }
-      [writes(number).inspect, rate, *code].join
+      chip = %w[VBlank::Audio::OPL2 VBlank::Audio::OPL2Track].map { |name| Object.const_source_location(name).first }
+      [writes(number).inspect, rate, *[*chip, __FILE__].map { |file| File.read(file) }].join
     end
   end
 end

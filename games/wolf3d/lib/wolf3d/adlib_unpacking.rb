@@ -6,12 +6,13 @@ module Wolf3D
   # for a trimmed build (AdlibSounds#recording).
   #
   # AUDIOT keeps each as a recipe for the AdLib card's chip (AdlibSounds says the layout), so this
-  # is that chip, one channel of it, as game code: Opl2's arithmetic step for step, its operators
-  # Opl2Routine's, and making the samples Opl2 makes. Opl2 says what each step is and why; a change
-  # to one is a change to the other, and test_floor_unpacking holds them together.
+  # is that chip, one channel of it, as game code: AdlibEffectPlayer's arithmetic step for step, its
+  # operators Opl2Routine's, and making the samples AdlibEffectPlayer makes. It and VBlank's OPL2 say
+  # what each step is and why; a change to one is a change to the other, and test_floor_unpacking
+  # holds them together.
   #
   # Each effect has a room of its own in adlib_samples, ROOM_SAMPLES long, at EFFECT_AT, signed samples at
-  # Opl2::RENDER_RATE with nought after it ends, and three numbers beside: its length in samples
+  # AdlibEffectPlayer::RENDER_RATE with nought after it ends, and three numbers beside: its length in samples
   # (nought for an effect this copy lacks, or one that makes no sound), the frames its notes last
   # and its priority, which are AdlibSounds::Recording's.
   #
@@ -35,7 +36,7 @@ module Wolf3D
     def self.numbers = Sounds::ADLIB_EFFECT_NUMBERS.values
 
     # EACH EFFECT'S ROOM_SAMPLES, in samples: how long it runs through the chip, its fade included, counted
-    # off the copies with Opl2 (the original's source does not say; both releases keep the same
+    # off the copies with AdlibEffectPlayer (the original's source does not say; both releases keep the same
     # effects). Spear keeps other effects and will want a list of its own.
     ROOM_SAMPLES = [429, 2478, 5884, 4572, 3275, 8216, 3223, 7963, 8064, 6057, 11_107, 14_099, 16_038, 3078, 12_186,
             11_255, 8529, 8977, 9633].freeze
@@ -47,8 +48,8 @@ module Wolf3D
     # An operator's five registers are two bytes each in the instrument, the modulator's first, in
     # INSTRUMENT_REGISTERS' order.
     INSTRUMENT_BYTE = 6
-    INSTRUMENT_REGISTERS = [Opl2::CHAR_REGISTER, Opl2::SCALE_REGISTER, Opl2::ATTACK_REGISTER, Opl2::SUSTAIN_REGISTER,
-                            Opl2::WAVE_REGISTER].freeze
+    INSTRUMENT_REGISTERS = [OPL2::CHAR_REGISTER, OPL2::SCALE_REGISTER, OPL2::ATTACK_REGISTER, OPL2::SUSTAIN_REGISTER,
+                            OPL2::WAVE_REGISTER].freeze
     BLOCK_BYTE = 22
 
     # The effects play on one channel of the chip, its two operators the chip routine's first two.
@@ -77,7 +78,7 @@ module Wolf3D
       @numbers = @b.table(:adlib_number, self.class.numbers, width: :byte)
       @rooms = @b.table(:adlib_room, ROOM_SAMPLES, width: :half)
       @effect_at = @b.table(:adlib_effect_at, EFFECT_AT, width: :word)
-      @chip = Opl2Routine.new(@b, :adlib_chip, Opl2::NATIVE_CLOCK, count: CARRIER + 1)
+      @chip = Opl2Routine.new(@b, :adlib_chip, OPL2::NATIVE_CLOCK, count: CARRIER + 1)
       @written = 0
       @length = 0
       @room = 0
@@ -98,7 +99,7 @@ module Wolf3D
     private
 
     # EFFECT +effect+ (its place in AdlibUnpacking.numbers) into its room: each note for a tick of the chip's
-    # samples, then the fade until the carrier is quiet, as Opl2#render. What is left of the room
+    # samples, then the fade until the carrier is quiet, as AdlibEffectPlayer#render. What is left of the room
     # is counted and stays nought.
     def render(effect)
       @written = 0
@@ -116,7 +117,7 @@ module Wolf3D
         @pack[:adlib_length][effect] = @length
         if @length > 0
           @pack[:adlib_note_frames][effect] = ((@notes * AdlibSounds::FRAMES_PER_SECOND) +
-                                               Opl2::TICKS_PER_SECOND - 1) / Opl2::TICKS_PER_SECOND
+                                               AdlibEffectPlayer::TICKS_PER_SECOND - 1) / AdlibEffectPlayer::TICKS_PER_SECOND
           @pack[:adlib_priority][effect] = @priority
         end
       end
@@ -146,7 +147,7 @@ module Wolf3D
     end
 
     # Operator +op+ (MODULATOR or CARRIER, which is also its side of each register pair in the
-    # instrument) as the instrument sets it, at the effect's block: Opl2#operator_of.
+    # instrument) as the instrument sets it, at the effect's block: AdlibEffectPlayer#operator_of.
     def set_up(op)
       at = @from + INSTRUMENT_BYTE + op
       @chip.reset(op)
@@ -160,7 +161,7 @@ module Wolf3D
       tick = 0
       while tick < @notes
         key_note(@audio.byte(@from + AdlibSounds::HEADER_BYTES + tick))
-        @b.repeat(Opl2::NATIVE_SAMPLES_PER_TICK) { play_sample(effect) }
+        @b.repeat(AdlibEffectPlayer::NATIVE_SAMPLES_PER_TICK) { play_sample(effect) }
         tick += 1
       end
     end
@@ -168,7 +169,7 @@ module Wolf3D
     def play_tail(effect)
       @chip.key_off(MODULATOR)
       @chip.key_off(CARRIER)
-      left = Opl2::TAIL_SAMPLES
+      left = AdlibEffectPlayer::TAIL_SAMPLES
       quiet = @chip.quiet?(CARRIER)
       while left > 0 && !quiet
         play_sample(effect)
@@ -178,11 +179,11 @@ module Wolf3D
     end
 
     # A tick's byte: the tremolo for the tick, then the key down at that pitch, or up for nought.
-    # Opl2#key_note.
+    # AdlibEffectPlayer#key_note.
     def key_note(note)
-      count = (@clock >> 6) % (2 * Opl2::TREMOLO_PEAK)
-      count = (2 * Opl2::TREMOLO_PEAK) - count if count >= Opl2::TREMOLO_PEAK
-      @tremor = count >> Opl2::TREMOLO_SHIFT
+      count = (@clock >> 6) % (2 * OPL2::TREMOLO_PEAK)
+      count = (2 * OPL2::TREMOLO_PEAK) - count if count >= OPL2::TREMOLO_PEAK
+      @tremor = count >> OPL2::TREMOLO_SHIFT
       if note == 0
         @chip.key_off(MODULATOR)
         @chip.key_off(CARRIER)
@@ -195,7 +196,7 @@ module Wolf3D
     end
 
     # ONE OF THE CHIP'S SAMPLES, and every seventh time the average of seven written into the
-    # effect's room: Opl2#play_sample. A sample that is not nought moves the effect's length on to
+    # effect's room: AdlibEffectPlayer#play_sample. A sample that is not nought moves the effect's length on to
     # it, so the length ends at the last sound.
     def play_sample(effect)
       bend = 0
@@ -203,9 +204,9 @@ module Wolf3D
       @sum += @chip.step(CARRIER, bend, @tremor) if @chip.sounding?(CARRIER)
       @clock += 1
       @in_sum += 1
-      if @in_sum == Opl2::RATE_DIVIDER
-        value = ((((@sum + Opl2::FULL_SUM) * Opl2::FULL_SAMPLE) + (Opl2::FULL_SUM / 2)) / Opl2::FULL_SUM) -
-                Opl2::FULL_SAMPLE
+      if @in_sum == AdlibEffectPlayer::RATE_DIVIDER
+        value = ((((@sum + AdlibEffectPlayer::FULL_SUM) * AdlibEffectPlayer::FULL_SAMPLE) + (AdlibEffectPlayer::FULL_SUM / 2)) / AdlibEffectPlayer::FULL_SUM) -
+                AdlibEffectPlayer::FULL_SAMPLE
         if @written < @room
           @pack[:adlib_samples][@effect_at[effect] + @written] = value
           @copy.count_written 1

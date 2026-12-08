@@ -95,4 +95,17 @@ class TestMusic < Minitest::Test
     assert_equal 60, Music::FLOOR_SONGS.length
     assert_equal Music::FUNKYOU, Music::FLOOR_SONGS.last
   end
+
+  # Floor 1's theme is 56,000 ticks in the game's own file. That is the eighty seconds it runs for at
+  # the original's 700 ticks a second (id_sd.cpp, SDL_IMFMusicPlayer), and it would run a hundred at
+  # the 560 of other games' files.
+  def test_a_real_track_lasts_as_long_as_seven_hundred_ticks_a_second_makes_it
+    writes = Wolf3D::AdlibMusic.from(real_copy).writes(Music::GETTHEM).first(200)
+    rate = Wolf3D::AdlibMusic::CONSOLE_SAMPLE_RATE
+    ticks = Wolf3D::AdlibMusic::TICKS_PER_SECOND
+    samples = Wolf3D::OPL2Track.render(writes, rate: rate, loudest: Wolf3D::OPL2Track.loudest(writes, ticks_per_second: ticks),
+                                               ticks_per_second: ticks)
+
+    assert_in_delta writes.sum(&:last) * rate / 700.0, samples.length, 2
+  end
 end

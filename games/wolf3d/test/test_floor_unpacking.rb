@@ -89,7 +89,7 @@ class TestFloorUnpacking < Minitest::Test
   end
 
   # THE MADE-UP RELEASE'S ADLIB EFFECTS, two of those the game plays (the wall and the knife), played
-  # through the chip by the routine as Opl2 plays them, and the rest it lacks left silent.
+  # through the chip by the routine as AdlibEffectPlayer plays them, and the rest it lacks left silent.
   def test_the_made_up_releases_adlib_effects_are_played_as_the_chip_plays_them
     Dir.mktmpdir do |dir|
       release = Wolf3D::Fixture::Release.new(set: "WL6", adlib: MADE_UP_EFFECTS)
@@ -123,7 +123,7 @@ class TestFloorUnpacking < Minitest::Test
   end
 
   # THE MADE-UP RELEASE'S MUSIC, one track in the roster's place, played through the whole chip by
-  # the routine as Opl2Track plays it: feedback, an additive channel, the deep wobbles, writes while
+  # the routine as OPL2Track plays it: feedback, an additive channel, the deep wobbles, writes while
   # a note sounds. Every other song it lacks, so their rooms are silent and their lengths nought.
   def test_the_made_up_releases_music_is_played_as_the_chip_plays_it
     Dir.mktmpdir do |dir|

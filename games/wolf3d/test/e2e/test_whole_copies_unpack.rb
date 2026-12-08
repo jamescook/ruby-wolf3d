@@ -3,7 +3,7 @@
 require_relative "../test_helper"
 
 # BOTH REAL COPIES UNPACKED WHOLE BY THE GAME ITSELF, every slot held to the Ruby readers and every
-# song to Opl2Track: the check of the data pack against the world. Unpacking a whole copy plays all
+# song to OPL2Track: the check of the data pack against the world. Unpacking a whole copy plays all
 # its music through the chip, which is minutes, so this runs with `rake e2e`, not `rake test`.
 class TestWholeCopiesUnpack < Minitest::Test
   include Wolf3DTest

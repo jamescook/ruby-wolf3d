@@ -37,7 +37,7 @@ module Wolf3D
         @adlib = adlib
         @music = music
         # A computer has room for the music at the most a speaker takes; the console at less.
-        @music_rate = build.built_for_computer? ? Opl2Track::COMPUTER_SAMPLE_RATE : Opl2Track::CONSOLE_SAMPLE_RATE
+        @music_rate = build.built_for_computer? ? AdlibMusic::COMPUTER_SAMPLE_RATE : AdlibMusic::CONSOLE_SAMPLE_RATE
       end
 
       # THE CHUNKS OF +chunks+ THIS BUILD HOLDS: the ones the copy has.
@@ -166,8 +166,8 @@ module Wolf3D
       def declare_adlib_instrument(name, number)
         effect = AdlibUnpacking.numbers.index(number)
         @b.instrument(name, pcm: @pack[:adlib_samples].samples(AdlibUnpacking::EFFECT_AT[effect], AdlibUnpacking::ROOM_SAMPLES[effect]),
-                            rate: Opl2::RENDER_RATE, length: @pack[:adlib_length].number(effect))
-        Recordings.count_frames(AdlibUnpacking::ROOM_SAMPLES[effect], Opl2::RENDER_RATE)
+                            rate: AdlibEffectPlayer::RENDER_RATE, length: @pack[:adlib_length].number(effect))
+        Recordings.count_frames(AdlibUnpacking::ROOM_SAMPLES[effect], AdlibEffectPlayer::RENDER_RATE)
       end
 
       # Every effect is held, so no place names none.
@@ -189,8 +189,8 @@ module Wolf3D
         song = MusicUnpacking.numbers.index(track)
         room = MusicUnpacking.rooms[song]
         @b.instrument(name, pcm: @pack[:music_samples].samples(MusicUnpacking.song_at[song], room),
-                            rate: Opl2Track::COMPUTER_SAMPLE_RATE, length: @pack[:music_length].number(song))
-        Recordings.count_frames(room, Opl2Track::COMPUTER_SAMPLE_RATE)
+                            rate: AdlibMusic::COMPUTER_SAMPLE_RATE, length: @pack[:music_length].number(song))
+        Recordings.count_frames(room, AdlibMusic::COMPUTER_SAMPLE_RATE)
       end
 
       # A song this copy lacks is nought long in the pack.

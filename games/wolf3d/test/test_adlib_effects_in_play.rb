@@ -136,8 +136,8 @@ class TestAdlibEffectsInPlay < Minitest::Test
       priority = { Sounds::ADLIB_EFFECT_NUMBERS.fetch(:knife) => 9, Sounds::ADLIB_EFFECT_NUMBERS.fetch(:hit_wall) => 0 }[number]
       return if priority.nil?
 
-      Wolf3D::AdlibSounds::Recording.new(pcm: (([60] * 20) + ([-60] * 20)).cycle.first(Wolf3D::Opl2::RENDER_RATE),
-                                          rate: Wolf3D::Opl2::RENDER_RATE, priority: priority, note_frames: 5)
+      Wolf3D::AdlibSounds::Recording.new(pcm: (([60] * 20) + ([-60] * 20)).cycle.first(Wolf3D::AdlibEffectPlayer::RENDER_RATE),
+                                          rate: Wolf3D::AdlibEffectPlayer::RENDER_RATE, priority: priority, note_frames: 5)
     end
   end.new
 end

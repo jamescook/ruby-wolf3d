@@ -198,11 +198,11 @@ module UnpackedPack
   end
 
   # THE ADLIB EFFECTS, each in its room of AdlibUnpacking::ROOM_SAMPLES at EFFECT_AT, sample for sample
-  # what Opl2 makes of it for a trimmed build (AdlibSounds#recording) with nought after, and its
-  # length, the frames its notes last and its priority beside. An effect the copy lacks, or one
-  # that makes no sound, is a silent room and three noughts. A real copy's effect must fit its room,
-  # every sample that is not nought: AdlibUnpacking::ROOM_SAMPLES is counted off the copies through
-  # Opl2, and a change to Opl2 can lengthen one. A +made_up+ release's is longer, and cut to it.
+  # what AdlibEffectPlayer makes of it for a trimmed build (AdlibSounds#recording) with nought after,
+  # and its length, the frames its notes last and its priority beside. An effect the copy lacks, or
+  # one that makes no sound, is a silent room and three noughts. A real copy's effect must fit its
+  # room, every sample that is not nought: AdlibUnpacking::ROOM_SAMPLES is counted off the copies
+  # through AdlibEffectPlayer, and a change to it or to VBlank's OPL2 can lengthen one. A +made_up+ release's is longer, and cut to it.
   def assert_same_adlib_effects(adlib, pack, made_up: false)
     unpacking = Wolf3D::AdlibUnpacking
     got = pack.fetch(:adlib_samples).unpack("c*")
@@ -224,19 +224,20 @@ module UnpackedPack
   end
 
   # EVERY SONG'S LENGTH, its track's ticks in samples at the computer's rate, or nought for one this
-  # copy lacks; and each song +played+ names (by its number in AUDIOT) in its room as Opl2Track plays
+  # copy lacks; and each song +played+ names (by its number in AUDIOT) in its room as OPL2Track plays
   # it, scaled by its AdlibMusic::LOUDEST, with nought after.
   def assert_same_music(music, pack, played:)
     unpacking = Wolf3D::MusicUnpacking
     got = pack.fetch(:music_samples)
     assert_equal unpacking.rooms.sum, got.bytesize, "every song's room and nothing more"
-    assert_equal unpacking.numbers.map { |number| music.writes(number).sum(&:last) * Wolf3D::Opl2Track::STEPS_PER_TICK },
+    assert_equal unpacking.numbers.map { |number| music.writes(number).sum(&:last) * Wolf3D::AdlibMusic::STEPS_PER_TICK },
                  pack.fetch(:music_length).unpack("V*"), "each song's length"
     played.each do |number|
       n = unpacking.numbers.index(number)
       writes = music.writes(number)
-      pcm = Wolf3D::Opl2Track.render(writes, rate: Wolf3D::Opl2Track::COMPUTER_SAMPLE_RATE,
-                                             loudest: Wolf3D::AdlibMusic::LOUDEST[number])
+      pcm = Wolf3D::OPL2Track.render(writes, rate: Wolf3D::AdlibMusic::COMPUTER_SAMPLE_RATE,
+                                             loudest: Wolf3D::AdlibMusic::LOUDEST[number],
+                                             ticks_per_second: Wolf3D::AdlibMusic::TICKS_PER_SECOND)
       refute_empty pcm, "song #{number} should play"
       want = pcm + ([0] * (unpacking.rooms[n] - pcm.length))
       room = got.byteslice(unpacking.song_at[n], unpacking.rooms[n]).unpack("c*")

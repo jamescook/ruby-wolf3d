@@ -142,10 +142,11 @@ The game has three layers, and they load in that order (see `games/wolf3d/lib/wo
   `vswap.rb` — the walls, the things and the digitised sounds. `vgagraph.rb` — the menu art,
   the status bar's plate, the numerals and both proportional alphabets. `palette.rb` — the
   game's own 256 colours.
-- `adlib_sounds.rb` — the effects in AUDIOT, which are recipes for the AdLib chip. `opl2.rb` — that
-  chip, played while building, so the cartridge holds recordings. `adlib_music.rb` — the tracks in
-  AUDIOT, which are logs of writes to it. `opl2_track.rb` — all nine channels, which turn a track
-  into a recording, kept under `tmp/music` and never committed.
+- `adlib_sounds.rb` — the effects in AUDIOT, which are recipes for the AdLib chip.
+  `adlib_effect_player.rb` — the original's effect driver, playing one channel of VBlank's model of
+  that chip (`VBlank::Audio::OPL2`) while building, so the cartridge holds recordings.
+  `adlib_music.rb` — the tracks in AUDIOT, which are logs of writes to it, played through all nine
+  channels (`VBlank::Audio::OPL2Track`) into a recording, kept under `tmp/music` and never committed.
 - `games/wolf3d/lib/wolf3d/fixture/release.rb` — a made-up release built in memory, so most of the suite
   runs with no copy of the game present.
 

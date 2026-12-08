@@ -9,7 +9,7 @@ module Wolf3D
   #
   # AN ADLIB EFFECT is six bytes of length and priority, a sixteen-byte instrument, a byte saying
   # which octave it plays in, and then one byte for each 1/140 of a second: the pitch sounding then,
-  # or nought for silence. Opl2 turns that into samples.
+  # or nought for silence. AdlibEffectPlayer turns that into samples.
   class AdlibSounds
     # How many sounds there are, which is where the AdLib run begins (audiowl6.h).
     FIRST_CHUNK = 87
@@ -58,15 +58,15 @@ module Wolf3D
       return @recordings[number] if @recordings.key?(number)
 
       found = effect(number)
-      pcm = found && Opl2.render(found)
+      pcm = found && AdlibEffectPlayer.render(found)
       @recordings[number] = pcm.nil? || pcm.empty? ? nil : recording_of(found, pcm)
     end
 
     private
 
     def recording_of(effect, pcm)
-      note_frames = (effect.notes.length.to_f * FRAMES_PER_SECOND / Opl2::TICKS_PER_SECOND).ceil
-      Recording.new(pcm: pcm, rate: Opl2::RENDER_RATE, priority: effect.priority, note_frames: note_frames)
+      note_frames = (effect.notes.length.to_f * FRAMES_PER_SECOND / AdlibEffectPlayer::TICKS_PER_SECOND).ceil
+      Recording.new(pcm: pcm, rate: AdlibEffectPlayer::RENDER_RATE, priority: effect.priority, note_frames: note_frames)
     end
 
     def effect_at(from)

@@ -10,7 +10,7 @@
 require "bundler/setup"
 
 # YJIT ON, for everything that loads the game but the suite: a build, a tool, a film. Building is
-# plain Ruby doing arithmetic in loops (the chip in Opl2, the atlases, the unpacking routine played
+# plain Ruby doing arithmetic in loops (the AdLib chip, the atlases, the unpacking routine played
 # as Ruby), which is the work a JIT is for, and the chip renders in about half the time with it.
 # A Ruby built without it carries on as it was.
 #
@@ -39,9 +39,8 @@ require_relative "wolf3d/maps"
 VBlank.require_game_file "wolf3d/map_plane_format"
 require_relative "wolf3d/vswap"
 require_relative "wolf3d/adlib_sounds"
-require_relative "wolf3d/opl2"
+require_relative "wolf3d/adlib_effect_player"
 require_relative "wolf3d/adlib_music"
-require_relative "wolf3d/opl2_track"
 # ...and the pictures of the gun in your hands, which are the last twenty sprites of it. Up
 # here with the reader rather than beside the other two atlases, because a release written for
 # the tests has to know how many sprites it must hold to have them.
