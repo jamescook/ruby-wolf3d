@@ -111,7 +111,7 @@ class TestDying < Minitest::Test
     assert_operator Wolf3D::Fizzle::PER_FRAME * Wolf3D::Fizzle::FRAMES, :>=, Wolf3D::Fizzle::MODULUS - 1
   end
 
-  # --- on a screen that holds the original's ----------------------------------------------
+  # --- on the original's screen ----------------------------------------------
 
   ORIGINAL = Wolf3D::ScreenLayout.for(320, 200)
 
@@ -132,7 +132,7 @@ class TestDying < Minitest::Test
 
   # THE ORIGINAL DOTS OVER ITS VIEW WINDOW, 304 by 152 at (8, 4) (wolf4sdl: wl_game.cpp, Died, which
   # fizzles over viewscreenx, viewscreeny, viewwidth and viewheight), and nothing round it.
-  def test_on_a_screen_that_holds_the_original_the_whole_view_window_goes_red
+  def test_on_the_original_screen_the_whole_view_window_goes_red
     screen = Reference.new.run(dying_program(size: [320, 200]), frames: FRAMES).screen
     across = (ORIGINAL.view_x...(ORIGINAL.view_x + ORIGINAL.view_w)).to_a
     down = (ORIGINAL.view_y...(ORIGINAL.view_y + ORIGINAL.view_h)).to_a

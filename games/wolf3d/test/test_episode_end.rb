@@ -151,10 +151,10 @@ class TestEpisodeEnd < Minitest::Test
     assert_equal playing, won_screen.far_end.bar, "the bar at the drift's far end"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, nothing drifts. The window is the original's whole 320 by
+  # On the original's screen, nothing drifts. The window is the original's whole 320 by
   # 160 above the bar, and at the moment the Advance's window has drifted to its far corner, every
   # picture is still where Victory puts it.
-  def test_a_screen_that_holds_the_original_shows_its_layout_whole_and_still
+  def test_the_original_screen_shows_its_layout_whole_and_still
     run = Reference.new.input_each_frame { |f| WonScene.keys(f) }
     run.run(original_screen_won, frames: WonScene::END_FRAME)
     screen = window_pixels(run, ORIGINAL_WINDOW)

@@ -323,7 +323,7 @@ class TestEndOfFloor < Minitest::Test
     assert_equal [0, 1, 3, 0], places
   end
 
-  # --- on a screen that holds the original's ---
+  # --- on the original's screen ---
 
   # The original's places, in its 8-pixel cells (wolf4sdl: wl_inter.cpp, LevelCompleted): Write
   # (14, 2, "floor\ncompleted"), Write (14, 7, STR_BONUS), Write (16, 10, STR_TIME), Write (16, 12,
@@ -345,7 +345,7 @@ class TestEndOfFloor < Minitest::Test
     tally_1: [208, 16]         # The floor's number, from the left at cell 26
   }.freeze
 
-  def test_a_screen_that_holds_the_original_writes_the_tally_at_its_places
+  def test_the_original_screen_writes_the_tally_at_its_places
     screen = finish_floor(size: [320, 200], art: tally_art, also: 9).screen
 
     ORIGINAL_PLACES.each do |name, (x, y)|

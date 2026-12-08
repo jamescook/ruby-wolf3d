@@ -1,17 +1,18 @@
 # frozen_string_literal: true
 
 module Wolf3D
-  # WHERE THE VIEW AND THE BAR GO, worked out from the size of the screen the build is for.
+  # Where the view and the bar go, worked out from the size of the screen the build is for.
   #
-  # The original was drawn for DOS's screen of 320 by 200, and on a screen that big this lays the
-  # game out as the original does. The view goes in the window the original's default size makes,
-  # with a frame round it, and the bar takes the bottom forty rows. That is the plain case.
+  # The original was drawn for DOS's screen of 320 by 200, and on that screen this lays the game out
+  # as the original does. The view goes in the window the original's default size makes, with a frame
+  # round it, and the bar takes the bottom forty rows. That is the plain case.
   #
-  # A smaller screen cannot hold that, and gets a layout fitted to it. On the Advance's 240 by 160 the
-  # view takes the whole width, and a bar of 32 rows takes the bottom, a fifth of the screen as the
-  # original's is. The screens painted for the whole of the original's screen (the title, the
-  # credits, the victory screen) drift a window over their pictures there; on the big screen they
-  # are shown whole.
+  # Any other screen gets a layout fitted to it. On the Advance's 240 by 160 the view takes the whole
+  # width, and a bar of 32 rows takes the bottom, a fifth of the screen as the original's is. The
+  # screens painted for the whole of the original's screen (the title, the credits, the victory
+  # screen) drift a window over their pictures there; on 320 by 200 they are shown whole. A screen
+  # bigger than the original's is fitted too. The original scales its pictures up to such a screen
+  # (wolf4sdl: id_vl.cpp, scaleFactor), which this layout does not do.
   #
   # Every place is in the screen's pixels. +view_x+ and +view_y+ are the window's top left, and
   # +view_w+ and +view_h+ its size; +bar_top+ is the bar's first row and +bar_h+ how many it takes.
@@ -34,7 +35,7 @@ module Wolf3D
     # HEIGHTRATIO).
     HEIGHT_RATIO = 0.5
 
-    # The bar on a small screen: 32 rows of 160, a fifth of the screen as the original's is.
+    # The bar on any other screen: 32 rows, a fifth of the Advance's 160 as the original's is of 200.
     SMALL_BAR_H = 32
 
     # A strip of the view is this many pixels across, so the view's width is a whole number of them
@@ -46,12 +47,12 @@ module Wolf3D
 
     # ...and for a screen +width+ by +height+.
     def self.for(width, height)
-      return original(width, height) if width >= ORIGINAL_W && height >= ORIGINAL_H
+      return original(width, height) if width == ORIGINAL_W && height == ORIGINAL_H
 
       fitted(width, height)
     end
 
-    # THE ORIGINAL'S OWN LAYOUT, worked out the way SetViewSize works it out (wolf4sdl: wl_main.cpp)
+    # The original's own layout, worked out the way SetViewSize works it out (wolf4sdl: wl_main.cpp)
     # at the default view size: the view is a share of the screen's width and height, its width a
     # multiple of 16 and its height even, and it sits in the middle of what the bar leaves. On 320 by
     # 200 that is a view of 304 by 152 at (8, 4), and the bar at row 160.
@@ -64,17 +65,17 @@ module Wolf3D
           bar_top: bar_top, bar_h: STATUSLINES)
     end
 
-    # A SCREEN TOO SMALL FOR THE ORIGINAL'S: the view across the whole of it, as many strips as fit,
-    # and a bar of SMALL_BAR_H along the bottom.
+    # Any screen but the original's: the view across the whole of it, as many strips as fit, and a
+    # bar of SMALL_BAR_H along the bottom.
     def self.fitted(width, height)
       bar_top = height - SMALL_BAR_H
       new(screen_w: width, screen_h: height, view_x: 0, view_y: 0, view_w: width - (width % STRIP_W),
           view_h: bar_top, bar_top: bar_top, bar_h: SMALL_BAR_H)
     end
 
-    # Does the screen hold the original's whole screen? Where it does, the pictures painted for that
-    # screen are shown whole, at the original's places, and nothing drifts.
-    def holds_original? = screen_w >= ORIGINAL_W && screen_h >= ORIGINAL_H
+    # Is this the original's screen, 320 by 200? Where it is, the pictures painted for that screen are
+    # shown whole, at the original's places, and nothing drifts.
+    def original_screen? = screen_w == ORIGINAL_W && screen_h == ORIGINAL_H
 
     # Is there a frame round the view? There is wherever the view is smaller than the screen above
     # the bar.
@@ -86,11 +87,10 @@ module Wolf3D
     # How many strips across the view.
     def strips = view_w / STRIP_W
 
-    # The screen's column for column +x+ of the view, and its row for row +y+. Either can be worked
-    # out as the game runs. A view at the screen's edge adds nothing, which keeps the sum out of the
-    # cartridge altogether.
+    # The screen's column for column +x+ of the view, which can be worked out as the game runs. A
+    # view at the screen's left edge adds nothing, which keeps the sum out of the cartridge
+    # altogether.
     def view_across(x) = view_x.zero? ? x : x + view_x
-    def view_down(y) = view_y.zero? ? y : y + view_y
 
     # The Advance's layout, which the parts of the game laid out for one screen only still use.
     ADVANCE = fitted(240, 160)

@@ -172,7 +172,7 @@ module Wolf3D
     # On the Advance's screen each strip's ray is SPREAD past the one before, so the view is as wide
     # as its strips make it: about 62 degrees over sixty.
     #
-    # On a screen that holds the original's, the view is the original's own. CalcProjection gives
+    # On the original's screen, the view is the original's own. CalcProjection gives
     # the ray through each pixel the angle whose tangent is its distance from the middle over the
     # focal length (wolf4sdl: wl_main.cpp), so the screen is a flat window and the view is about 72
     # degrees however wide it is: the edge's tangent is VIEWGLOBAL / 2 over FOCALLENGTH + MINDIST.
@@ -181,7 +181,7 @@ module Wolf3D
 
     # The tangent of the angle from the middle of the view to its edge.
     def self.edge_tangent(layout)
-      return Rational(VIEW_GLOBAL / 2, FOCAL_LENGTH + MIN_DIST) if layout.holds_original?
+      return Rational(VIEW_GLOBAL / 2, FOCAL_LENGTH + MIN_DIST) if layout.original_screen?
 
       Math.tan(half_view(layout) * 2 * Math::PI / TURN)
     end
@@ -191,7 +191,7 @@ module Wolf3D
     # Each strip's angle from the middle of the view, in units of TURN, where the original's
     # projection is used; nil where the strips are SPREAD apart.
     def self.strip_turns(layout)
-      return nil unless layout.holds_original?
+      return nil unless layout.original_screen?
 
       half = layout.view_w / 2.0
       focal = wall_scale(layout)

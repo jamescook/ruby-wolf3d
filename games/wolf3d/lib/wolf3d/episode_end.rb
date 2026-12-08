@@ -35,8 +35,8 @@ module Wolf3D
     # leaves a letter's room for a space. The defines it lays the screen out by are RATIOX 6,
     # RATIOY 14, TIMEX 14 and TIMEY 8.
     #
-    # Nothing is squeezed: BJ and the words keep these places. On a screen that holds the original's
-    # (ScreenLayout#holds_original?) they are all shown at once and nothing moves. On a smaller one,
+    # Nothing is squeezed: BJ and the words keep these places. On the original's screen
+    # (ScreenLayout#original_screen?) they are all shown at once and nothing moves. On any other,
     # the window the player sees, the 240 by 128 above the Advance's bar, drifts over them
     # (#step_drift).
     BJ_X = 8                 # VWB_DrawPic (8, 4, L_BJWINSPIC)
@@ -107,8 +107,8 @@ module Wolf3D
     def initialize(build:, art:, letters:, lettering:, records:, playthrough:, floors:, source: Source::BAKED)
       @b = build
       @screen = ScreenLayout.of(build)
-      # A screen that holds the original's shows its layout whole, and has nothing to drift over.
-      @drifts = !@screen.holds_original?
+      # The original's screen shows its layout whole, and has nothing to drift over.
+      @drifts = !@screen.original_screen?
       @letters = letters
       @lettering = lettering
       @records = records

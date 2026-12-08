@@ -332,12 +332,12 @@ class TestStatusBar < Minitest::Test
                  "a score of nothing is five blanks and a single nought"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S the bar is the plate itself, whole and unsqueezed, at row
+  # On the original's screen the bar is the plate itself, whole and unsqueezed, at row
   # 160, and each field is drawn where the original draws it (wolf4sdl: wl_agent.cpp): StatusDrawPic
   # and LatchNumber take a column in 8-pixel cells and a row down the bar. The health is
   # LatchNumber (21, 16, 3), the ammunition (27, 16, 2), the lives (14, 16, 1), and the gun
   # StatusDrawPic (32, 8), drawn at the 48 by 24 it was painted.
-  def test_a_screen_that_holds_the_original_shows_the_whole_plate_and_its_places
+  def test_the_original_screen_shows_the_whole_plate_and_its_places
     run = Reference.new.run(original_screen.floor, frames: 2)
     plate = pictures.picture(:status_bar)
     plate_row = ->(y) { plate.rows[y].map { |ink| palette[ink] } }

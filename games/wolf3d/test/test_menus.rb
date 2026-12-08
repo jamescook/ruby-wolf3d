@@ -595,10 +595,10 @@ class TestMenus < Minitest::Test
     assert_operator seen.last, :>, seen.first, "and has walked right by the time it settles"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, there is nothing to drift over and no row to give up:
+  # On the original's screen, there is nothing to drift over and no row to give up:
   # the picture is shown whole, every column and every one of its 200 rows, from the top left, at
   # the frame where the Advance's window has walked right.
-  def test_a_screen_that_holds_the_original_shows_the_picture_whole
+  def test_the_original_screen_shows_the_picture_whole
     painted = self.class.pictures.picture(:credits)
     run = play(frames: 200, program: self.class.on_the_credits_whole)
     row = ->(y) { painted.rows[y].map { |ink| palette[ink] } }
@@ -609,12 +609,12 @@ class TestMenus < Minitest::Test
     assert_equal row.call(199), shown.call(199), "and the last, which the Advance's screen gives up"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, each list is where its CP_iteminfo puts it (wolf4sdl:
+  # On the original's screen, each list is where its CP_iteminfo puts it (wolf4sdl:
   # wl_menu.cpp, with the places from wl_menu.h), the gun at its x and two rows above its row
   # (DrawMenuGun): the main menu at MENU_X 76, MENU_Y 55 under its plate at (84, 0); the saved
   # games at LSM_X 85, LSM_Y 55 under theirs at (60, 0); the episodes at NE_X 10, NE_Y 23, 26
   # apart; and the difficulties at NM_X 50, NM_Y 100, with the portrait at (235, 107).
-  def test_a_screen_that_holds_the_original_puts_each_list_at_its_places
+  def test_the_original_screen_puts_each_list_at_its_places
     menu = play(frames: 4, program: self.class.whole_screen(Menus::MENU))
 
     assert at?(menu, :menu_heading, 84, 0), "the main menu's plate"

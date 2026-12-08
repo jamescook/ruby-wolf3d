@@ -47,7 +47,7 @@ module Wolf3D
     game_variables :rule_half, saved: false
 
     # How many rows along the bottom it takes on the Advance. The original gives its bar a fifth of
-    # the screen and so does this. On a screen that holds the original's, it takes the original's
+    # the screen and so does this. On the original's screen, it takes the original's
     # forty (ScreenLayout).
     HEIGHT = ScreenLayout::SMALL_BAR_H
 
@@ -120,7 +120,7 @@ module Wolf3D
 
     # ### The original's places
     #
-    # On a screen that holds the original's, with the game's own art, the bar is the plate itself,
+    # On the original's screen, with the game's own art, the bar is the plate itself,
     # drawn whole and unsqueezed, labels and grooves and all, and each field is drawn where the
     # original draws it. StatusDrawPic and LatchNumber take a column in 8-pixel cells and a row down
     # the bar (wolf4sdl: wl_agent.cpp, DrawScore, DrawLives, DrawFace, DrawHealth, DrawAmmo, DrawKeys
@@ -227,7 +227,7 @@ module Wolf3D
       @across = @screen.screen_w
       @height = @screen.bar_h
       # Ruby's true or false, settled while building: the whole plate at the original's places.
-      @whole_plate = !art.nil? && @screen.holds_original?
+      @whole_plate = !art.nil? && @screen.original_screen?
       art = art.for_screen(@across) if @whole_plate
       @pictures = art && source.bar_pictures(build, art: art)
       # What to put in each field, by name.

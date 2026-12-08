@@ -103,9 +103,9 @@ class TestLives < Minitest::Test
     assert_operator white_pixels(over), :>, 20, "and GAME OVER is written over one that is not"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S the words sit in the middle of its view window, 304 by 152
+  # On the original's screen the words sit in the middle of its view window, 304 by 152
   # at (8, 4), whose middle is (160, 80); on the Advance they sit in the middle of its 240 by 128.
-  def test_on_a_screen_that_holds_the_original_the_words_sit_in_the_middle_of_its_view
+  def test_on_the_original_screen_the_words_sit_in_the_middle_of_its_view
     run = dying_over(4, size: [320, 200])
     written = (0...320).to_a.product((0...160).to_a).select { |x, y| run.screen.pixel(x, y) == WHITE }
 

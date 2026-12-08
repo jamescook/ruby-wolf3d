@@ -2,14 +2,14 @@
 
 require_relative "test_helper"
 
-# WHERE THE VIEW AND THE BAR GO, on the screen the build is for.
+# Where the view and the bar go, on the screen the build is for.
 #
-# The original was drawn for a screen of 320 by 200, and a screen that big gets the original's own
-# places: the view in the window its default size makes, a frame round it, and the bar along the
-# bottom forty rows. The Advance's 240 by 160 is too small for that, and keeps the layout it has: the
-# view across the whole width above a bar of 32 rows.
+# The original was drawn for a screen of 320 by 200, and that screen gets the original's own places:
+# the view in the window its default size makes, a frame round it, and the bar along the bottom forty
+# rows. Every other screen is fitted: the Advance's 240 by 160 keeps the layout it has, the view
+# across the whole width above a bar of 32 rows.
 #
-# The big screen is played on the interpreter, built for a computer whose screen is 320 by 200
+# The original's screen is played on the interpreter, built for a computer whose screen is 320 by 200
 # (VBlank's `screen :bitmap, size:`), which is the only way to have one before the game builds for a
 # console with that screen.
 class TestScreenLayout < Minitest::Test
@@ -36,9 +36,9 @@ class TestScreenLayout < Minitest::Test
   def test_the_advance_keeps_the_view_across_the_whole_screen_above_its_bar
     layout = Layout.for(240, 160)
 
-    assert_equal [0, 0, 240, 160 - Wolf3D::StatusBar::HEIGHT], view_of_layout(layout)
-    assert_equal [160 - Wolf3D::StatusBar::HEIGHT, Wolf3D::StatusBar::HEIGHT], [layout.bar_top, layout.bar_h]
-    refute layout.holds_original?, "320 by 200 does not fit on 240 by 160"
+    assert_equal [0, 0, 240, 128], view_of_layout(layout)
+    assert_equal [128, 32], [layout.bar_top, layout.bar_h]
+    refute layout.original_screen?, "320 by 200 does not fit on 240 by 160"
   end
 
   def test_a_screen_of_320_by_200_has_the_originals_view_and_bar
@@ -46,7 +46,18 @@ class TestScreenLayout < Minitest::Test
 
     assert_equal ORIGINAL_VIEW, view_of_layout(layout)
     assert_equal ORIGINAL_BAR, [layout.bar_top, layout.bar_h]
-    assert layout.holds_original?
+    assert layout.original_screen?
+  end
+
+  # A screen bigger than the original's is not laid out as the original: the original scales its
+  # pictures up to such a screen (wolf4sdl: id_vl.cpp, scaleFactor), and the places here are the
+  # original's at 320 by 200 alone. So 640 by 480 is fitted, as the Advance's screen is.
+  def test_a_screen_bigger_than_the_originals_is_fitted
+    layout = Layout.for(640, 480)
+
+    refute layout.original_screen?
+    assert_equal [0, 0, 640, 448], view_of_layout(layout)
+    assert_equal [448, 32], [layout.bar_top, layout.bar_h]
   end
 
   def test_a_320_by_200_build_draws_the_view_in_the_originals_window

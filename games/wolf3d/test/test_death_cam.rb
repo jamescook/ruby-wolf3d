@@ -52,11 +52,11 @@ class TestDeathCam < Minitest::Test
     refute_equal palette[Cam::GROUND], run.screen.pixel(2, Wolf3D::FirstPerson::VIEW_H), "and the bar stays"
   end
 
-  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, the ground covers all of it above the bar, frame and all
+  # On the original's screen, the ground covers all of it above the bar, frame and all
   # (FizzleFade (0, 0, screenWidth, fadeheight), fadeheight being the screen less STATUSLINES), and
   # the words go on one line, Write (0, 7, STR_SEEAGAIN): its first letter at (0, 56) and its "!" at
   # the far right (wolf4sdl: wl_act2.cpp, A_StartDeathCam).
-  def test_on_a_screen_that_holds_the_original_the_words_go_on_one_line
+  def test_on_the_original_screen_the_words_go_on_one_line
     run = played(frames: WORDS_UP, size: [320, 200])
     art = Wolf3D::MenuArt.of(fixture.pictures)
 
@@ -73,7 +73,7 @@ class TestDeathCam < Minitest::Test
 
   # ...and the original paints the frame round the view again before the replay (wolf4sdl:
   # wl_act2.cpp, A_StartDeathCam, DrawPlayBorder). Its dark line runs along row 3, over the window.
-  def test_on_a_screen_that_holds_the_original_the_frame_is_back_for_the_replay
+  def test_on_the_original_screen_the_frame_is_back_for_the_replay
     run = played(frames: words_gone + 6, size: [320, 200])
 
     assert_equal Cam::REPLAY, run[:death_cam_stage]

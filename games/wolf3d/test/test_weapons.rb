@@ -62,11 +62,11 @@ class TestWeapons < Minitest::Test
                  "and nothing of it up by the ceiling"
   end
 
-  # On a screen that holds the original's, the gun is drawn square, as the original's
+  # On the original's screen, the gun is drawn square, as the original's
   # SimpleScaleShape (viewwidth/2, shapenum, viewheight+1) draws it (wolf4sdl: wl_draw.cpp,
   # DrawPlayerWeapon). Its columns are two pixels wide, so the square is 128 pixels a side, and it
   # stands on the bottom of the 152-row view: its top row is 24 rows down the view, at 28.
-  def test_on_a_screen_that_holds_the_original_the_gun_is_square
+  def test_on_the_original_screen_the_gun_is_square
     run = Reference.new.run(program(drawing: true, size: [320, 200]), frames: 3)
     pistol = frame_colour(Weapons::PISTOL, 0)
     first = 28 + (atlas.art_rows.first * 2)

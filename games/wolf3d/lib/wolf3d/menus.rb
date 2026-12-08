@@ -129,8 +129,7 @@ module Wolf3D
 
     # ### The original's places
     #
-    # A screen that holds the original's puts each list where the original does, rather than
-    # centring it. Each is a CP_iteminfo (wolf4sdl: wl_menu.cpp, MainItems, LSItems, NewEitems and
+    # The original's screen puts each list where the original does, rather than centring it. Each is a CP_iteminfo (wolf4sdl: wl_menu.cpp, MainItems, LSItems, NewEitems and
     # NewItems, with the places from wl_menu.h): the gun stands at +x+, the first row at +y+, the
     # words +indent+ to the right of the gun, and each row +spacing+ under the last. DrawMenu steps
     # 13 a row; the episode list has an empty row between each two, so its names are 26 apart.
@@ -959,9 +958,8 @@ module Wolf3D
     # ...and how far apart the rows are.
     Layout = Data.define(:rows_x, :gun_x, :wide, :spacing)
 
-    # WHERE SCREEN +which+ OF ORIGINAL_ROWS PUTS ITS ROWS, across and down: at the original's places
-    # on a screen that holds the original's, and centred otherwise, under a heading +under+ rows
-    # tall.
+    # Where screen +which+ of ORIGINAL_ROWS puts its rows, across and down: at the original's places
+    # on the original's screen, and centred otherwise, under a heading +under+ rows tall.
     def rows_for(which, labels, under:, count: labels.length)
       places = ORIGINAL_ROWS.fetch(which)
       return [layout_for(labels), rows_top(under, count)] unless original_places?
@@ -970,7 +968,7 @@ module Wolf3D
        places.y]
     end
 
-    def original_places? = @view.layout.holds_original?
+    def original_places? = @view.layout.original_screen?
 
     # Worked out from the alphabet rather than counted in pixels, so a row can be reworded and
     # nothing here is left stale. The pair — the gun and the rows — is centred as one thing, so

@@ -39,9 +39,9 @@ module Wolf3D
     LAST_HOLD = 5  # ...and lies there a moment, and the episode is over
 
     # The words. The original writes them on one line, Write (0, 7, STR_SEEAGAIN), which is 320
-    # pixels wide and starts at row 56 (wolf4sdl: wl_act2.cpp, A_StartDeathCam; foreign.h). A
-    # screen that holds the original's does the same. On a narrower one, at sixteen pixels a letter
-    # the one line would not fit, so it goes on two.
+    # pixels wide and starts at row 56 (wolf4sdl: wl_act2.cpp, A_StartDeathCam; foreign.h). The
+    # original's screen does the same. On any other, the words go on two lines: on a narrower one, at
+    # sixteen pixels a letter, the one line would not fit.
     ONE_LINE = "LET'S SEE THAT AGAIN!"
     ONE_LINE_X = 0
     ONE_LINE_Y = 7 * 8
@@ -206,7 +206,7 @@ module Wolf3D
 
     def paint
       @b.fill_rect 0, 0, @layout.screen_w, @layout.bar_top, Palette.game[GROUND]
-      if @layout.holds_original?
+      if @layout.original_screen?
         @lettering.write ONE_LINE, ONE_LINE_X, ONE_LINE_Y
       else
         @lettering.write FIRST_LINE, @lettering.centred(FIRST_LINE), FIRST_Y

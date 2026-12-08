@@ -126,7 +126,7 @@ module Wolf3D
 
     # ### The original's places
     #
-    # A screen that holds the original's writes the screen where LevelCompleted does (wolf4sdl:
+    # On the original's screen the tally is written where LevelCompleted writes it (wolf4sdl:
     # wl_inter.cpp), whose Write takes 8-pixel cells and gives a letter two of them. On the Advance
     # the places above fit the words into 240 columns instead.
     #
@@ -364,7 +364,7 @@ module Wolf3D
 
     def paint
       @b.fill_rect 0, 0, @layout.screen_w, @layout.bar_top, colour(GROUND)
-      if @layout.holds_original?
+      if @layout.original_screen?
         paint_at_original_places
       elsif @no_percentages[@playthrough.floor] == 1
         draw_secret_floor
