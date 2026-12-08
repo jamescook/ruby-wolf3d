@@ -3,67 +3,26 @@
 require_relative "test_helper"
 require "tmpdir"
 
-# DYING: the view turns to face what killed you, and then dots over to red.
+# Dying: the view turns to face what killed you, and then dots over to red.
 #
 # Driven straight rather than by standing in front of a guard until he finishes you off, which
 # is what test_guards does and which takes two thousand frames of a game to reach one moment.
 # Everything here needs is an eye and somewhere the killer stood, so the whole of it — the turn,
-# the settle, the fizzle — runs over a plain background where a red pixel means one thing.
+# the settle, the fizzle — runs over a plain background where a red pixel means one thing
+# (DyingScene).
 class TestDying < Minitest::Test
   include Wolf3DTest
 
   FP = Wolf3D::FirstPerson
   Dying = Wolf3D::Dying
 
-  # Long enough for the worst turn there can be, the settle, and the whole fizzle.
-  FRAMES = Dying::MOST_TURNS + Dying::SETTLE + Wolf3D::Fizzle::FRAMES + 8
+  # The scene, its colours and how long it runs (DyingScene).
+  FRAMES = DyingScene::FRAMES
+  RED = DyingScene::RED
+  GROUND = DyingScene::GROUND
+  BAR = DyingScene::BAR
 
-  RED = Wolf3D::Palette.game[Dying::INK]
-  GROUND = VBlank::Graphics::Color.resolve(:blue)
-  BAR = VBlank::Graphics::Color.resolve(:green)
-
-  # A killer standing +away+ cells north of a player who is facing east, so the turn has a
-  # quarter of a circle to cover and a side to pick.
-  #
-  # +saving+ hands what a saved game keeps of it — whether you are dying, and which way the eye
-  # looks — to a save record, and puts the death on buttons: A saves, B loads and L strikes. A load
-  # paints the background again, which is the picture a loaded game would draw.
-  def dying_program(kill_x: 8.5, kill_y: 4.5, tear_free: true, saving: false, size: nil)
-    VBlank.game("DYING", consoles: %i[gba]) do
-      screen :bitmap, tear_free: tear_free, size: size
-      lasting = Wolf3D::LastingState.new(build: self)
-      sin = table :sin, (0...FP::TURN).map { |a| Math.sin(a * 2 * Math::PI / FP::TURN) }
-      player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
-      killer = Struct.new(:x, :y).new(var(:kx, kill_x), var(:ky, kill_y))
-      settling = var :settling, 0
-
-      dying = Dying.new(build: self, player: player, sines: sin, lasting: lasting)
-      game = saving && save_data(:game, copies: 1)
-      lasting.keep_in(game) if game
-
-      once_a_frame { dying.turn }
-      game_loop do
-        # Both pages want the background before anything is added to it, and a frame paints one
-        # of them — so it goes on twice, and only then is the player struck.
-        if settling < 2
-          clear_screen GROUND
-          fill_rect 0, FP::VIEW_H, FP::ACROSS, Wolf3D::StatusBar::HEIGHT, BAR
-          settling += 1
-        elsif !game
-          dying.struck_by(killer)
-        end
-        if game
-          game[0].save if pressed(:a)
-          if pressed(:b)
-            game[0].load
-            settling = 0
-          end
-          dying.struck_by(killer) if pressed(:l)
-        end
-        dying.draw
-      end
-    end.program(for_computer: !size.nil?)
-  end
+  def dying_program(**) = DyingScene.program(**)
 
   def run_it(**) = Reference.new.run(dying_program(**), frames: FRAMES)
 

@@ -228,12 +228,14 @@ class TestFloors < Minitest::Test
   # On the original's screen, the screen between floors covers the frame round the
   # view, and the original paints the frame again as it leaves (wolf4sdl: wl_inter.cpp,
   # LevelCompleted ends with DrawPlayBorder). Its dark line runs along row 3, over the window.
+  # The lift is OriginalScreenScene's, which films/original_between_floors.rb shows.
   def test_the_frame_round_the_view_is_back_after_the_screen_between_floors
-    run = Reference.new.input_each_frame { |f| [2, *leave_screen(2)].include?(f) ? [:a] : [] }
-                    .run(cartridge_of(two_floors_with_a_lift, drawing: true, size: [320, 200]),
-                         frames: FP::LIFT_WAIT + 12)
+    scene = OriginalScreenScene
+    run = Reference.new.input_each_frame { |f| scene.lift_keys(f) }
+                    .run(scene::Programs.new.lift, frames: scene::LIFT_FRAMES)
 
-    assert_equal 0, run[:tally_showing], "the screen between floors has gone"
+    assert_equal 1, run[:floor], "on the second floor"
+    assert_equal 0, run[:tally_showing], "and the screen between floors has gone"
     assert_equal Wolf3D::Palette.game[0], run.screen.pixel(160, 3), "and the frame's dark line is back"
   end
 

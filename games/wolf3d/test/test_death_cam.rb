@@ -2,11 +2,8 @@
 
 require_relative "test_helper"
 
-# HOW A BOSS FLOOR ENDS WHEN THERE IS NO WAY OUT, read out of A_StartDeathCam (wl_act2.cpp).
-#
-# THE BOSS IS BUILT TO GO DOWN TO ONE ROUND, which is a dial, because fifteen hundred hit points
-# takes a chain gun most of a minute of frames with him backing away and throwing things, and what
-# is being tested starts once he is down.
+# How a boss floor ends when there is no way out, read out of A_StartDeathCam (wl_act2.cpp). The
+# floor, the boss and the shot are DeathCamScene's.
 class TestDeathCam < Minitest::Test
   include Wolf3DTest
 
@@ -15,17 +12,11 @@ class TestDeathCam < Minitest::Test
   Fizzle = Wolf3D::Fizzle
   Release = Wolf3D::Fixture::Release
   Behaviour = Wolf3D::Behaviour
+  Scene = DeathCamScene
 
-  ROW = 12
-  PLAYER_X = 3
-  BOSS_X = 6
-
-  # When the test's trigger is pulled, and the pass by which he has finished falling: five pictures,
-  # the body's twenty and the 140 of his last words, at one of the original's units a pass.
-  FIRED = 6
-  DOWN = 235
-  # ...and by which the dots have finished and the words are up.
-  WORDS_UP = DOWN + Cam::HOLD + Fizzle::FRAMES + 4
+  FIRED = Scene::FIRED
+  DOWN = Scene::DOWN
+  WORDS_UP = Scene::WORDS_UP
 
   def test_the_body_lies_there_and_the_world_stops
     run = played(frames: DOWN)
@@ -112,7 +103,7 @@ class TestDeathCam < Minitest::Test
   end
 
   def test_nothing_hurts_you_while_you_watch
-    run = played(frames: words_gone + 40, guards: { [14, ROW] => Wolf3D::Guards::STANDING })
+    run = played(frames: words_gone + 40, guards: { [14, Scene::ROW] => Wolf3D::Guards::STANDING })
 
     assert_equal Wolf3D::FirstPerson::START_HEALTH, run[:health]
   end
@@ -152,32 +143,21 @@ class TestDeathCam < Minitest::Test
   end
 
   # How long the words stay up when nobody presses anything, and a pass to line up.
-  def words_gone = WORDS_UP + Cam::WORDS_FOR
+  def words_gone = Scene::WORDS_GONE
 
-  # Stand the boss in front of the player, fire one shot at him on FIRED, and take him to one hit
-  # point first so that it kills him.
+  # Fire the one shot on FIRED, and press whatever +keys+ gives for each frame; +walking+ holds L
+  # from forty frames before he is down.
   def played(frames:, walking: false, guards: {}, menus: false, size: nil, &keys)
     script = keys || ->(f) { walking && f > DOWN - 40 ? [:l] : [] }
-    Reference.new.input_each_frame { |f| f == FIRED ? [:b] + script.call(f) : script.call(f) }
+    Reference.new.input_each_frame { |f| Scene.keys(f) + script.call(f) }
              .run(program(guards, menus, size), frames: frames)
   end
 
-  def program(guards, menus, size = nil)
+  def program(guards, menus, size)
     @programs ||= {}
-    @programs[[guards, menus, size]] ||= begin
-      level = arena(side: 24, player: [PLAYER_X, ROW], things: { [BOSS_X, ROW] => Enemy[:schabbs].standing }.merge(guards))
-      art = (menus || size) && Wolf3D::MenuArt.of(fixture.pictures)
-      # With menus, the lettering is the menus' art, as it always is in the game (Wolf3D::GAME). A
-      # screen of another size is written in it too, so its words can be read picture by picture.
-      view_of(level, toughness: 1, lettering: art || nil, size: size) do |b, view, _|
-        menus_on = menus && Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
-                                            settings: Wolf3D::Settings.new(sound: 1), starting_on: Wolf3D::Menus::PLAYING)
-        game_loop { menus_on ? menus_on.update : view.update }
-      end
-    end
+    @programs[[guards, menus, size]] ||= scene.program(guards: guards, menus: menus, size: size)
   end
 
-  SPRITES = Enemy::ALL.flat_map(&:pictures).max + 1 + Wolf3D::WeaponAtlas::COUNT
-
-  def fixture = @fixture ||= Release.new(set: "WL6", sprites: SPRITES, walls: (Wolf3D::Elevator::PULLED * 2) + 2)
+  def scene = @scene ||= Scene::Programs.new
+  def fixture = scene.fixture
 end

@@ -609,6 +609,24 @@ class TestMenus < Minitest::Test
     assert_equal row.call(199), shown.call(199), "and the last, which the Advance's screen gives up"
   end
 
+  # ...and the title too, the scene films/original_title.rb shows: every column of its first row
+  # and its last, and nothing moving, so a second later it is the same picture (wolf4sdl:
+  # wl_main.cpp, DemoLoop, where CA_CacheScreen (TITLEPIC) puts the whole picture on the screen).
+  def test_the_original_screen_shows_the_title_whole_and_still
+    painted = self.class.pictures.picture(:title)
+    program = self.class.whole_screen(Menus::TITLE)
+    first = play(frames: 4, program: program)
+    later = play(frames: Wolf3DTest::OriginalScreenScene::TITLE_FRAMES, program: program)
+    row = ->(y) { painted.rows[y].map { |ink| palette[ink] } }
+    shown = ->(run, y) { (0...painted.width).map { |x| run.screen.pixel(x, y) } }
+
+    assert_equal Menus::TITLE, later[:menus_screen]
+    assert_equal [row.call(0), row.call(199)], [shown.call(first, 0), shown.call(first, 199)],
+                 "the first row and the last, every column of each"
+    assert_equal [row.call(0), row.call(199)], [shown.call(later, 0), shown.call(later, 199)],
+                 "and the same when the film ends"
+  end
+
   # On the original's screen, each list is where its CP_iteminfo puts it (wolf4sdl:
   # wl_menu.cpp, with the places from wl_menu.h), the gun at its x and two rows above its row
   # (DrawMenuGun): the main menu at MENU_X 76, MENU_Y 55 under its plate at (84, 0); the saved
