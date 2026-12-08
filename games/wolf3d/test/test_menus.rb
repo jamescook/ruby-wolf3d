@@ -608,6 +608,34 @@ class TestMenus < Minitest::Test
                  "the first row of the picture, every column of it"
   end
 
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, each list is where its CP_iteminfo puts it (wolf4sdl:
+  # wl_menu.cpp, with the places from wl_menu.h), the gun at its x and two rows above its row
+  # (DrawMenuGun): the main menu at MENU_X 76, MENU_Y 55 under its plate at (84, 0); the saved
+  # games at LSM_X 85, LSM_Y 55 under theirs at (60, 0); the episodes at NE_X 10, NE_Y 23, 26
+  # apart; and the difficulties at NM_X 50, NM_Y 100, with the portrait at (235, 107).
+  def test_a_screen_that_holds_the_original_puts_each_list_at_its_places
+    menu = play(frames: 4, program: self.class.whole_screen(Menus::MENU))
+
+    assert at?(menu, :menu_heading, 84, 0), "the main menu's plate"
+    assert_equal [76, 55 - 2], gun_at(menu, [76], 55, 13), "the main menu's gun, on its first row"
+
+    slots = play(frames: 4, program: self.class.whole_screen(Menus::LOADING))
+
+    assert at?(slots, :load_game_heading, 60, 0), "the load plate"
+    assert_equal [85, 55 - 2], gun_at(slots, [85], 55, 13), "the load screen's gun"
+
+    episodes = play(frames: 4, program: self.class.whole_screen(Menus::EPISODES, episodes: 2))
+
+    assert_equal [10, 23 - 2], gun_at(episodes, [10], 23, 26), "the episode list's gun"
+
+    tough = play(frames: 4, program: self.class.whole_screen(Menus::DIFFICULTY))
+    gun = gun_at(tough, [50], 100, 13)
+
+    refute_nil gun, "the difficulty screen's gun"
+    picked = (gun.last + 2 - 100) / 13
+    assert at?(tough, Menus::DIFFICULTIES[picked].last, 235, 107), "and the portrait of its row"
+  end
+
   # --- ON THE CONSOLE --------------------------------------------------------------------------
 
   # THE SAME WALK ON REAL HARDWARE. The screen is read out of the memory it lives in rather than
@@ -665,6 +693,19 @@ class TestMenus < Minitest::Test
     @top_rows[name] ||= begin
       cut = self.class.art.picture(name, palette)
       cut[:data].first(cut[:width])
+    end
+  end
+
+  # Whether picture +name+'s top row is on the screen with its corner at +x+, +y+.
+  def at?(run, name, x, y)
+    top_row_of(name).each_with_index.all? { |ink, n| run.screen.pixel(x + n, y) == ink }
+  end
+
+  # Where the gun is, either of its pictures, in column +xs+ beside one of the first six rows of a
+  # list starting at +top+ with rows +spacing+ apart, or nil.
+  def gun_at(run, xs, top, spacing)
+    xs.product((0...6).map { |n| top + (n * spacing) - 2 }).find do |x, y|
+      at?(run, :menu_gun, x, y) || at?(run, :menu_gun_firing, x, y)
     end
   end
 
@@ -807,6 +848,12 @@ class TestMenus < Minitest::Test
     def on_the_credits_whole
       Ractor.current[:menus_on_the_credits_whole] ||=
         cartridge(episodes: 1, starting_on: Menus::CREDITS, size: [320, 200])
+    end
+
+    # ...and a cartridge on a screen of the original's 320 by 200 that starts on +screen+.
+    def whole_screen(screen, episodes: 1)
+      (Ractor.current[:menus_whole_screens] ||= {})[[screen, episodes]] ||=
+        cartridge(episodes: episodes, starting_on: screen, size: [320, 200])
     end
 
     # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.

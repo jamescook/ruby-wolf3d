@@ -56,6 +56,7 @@ module Wolf3D
     WINNING = 12    # the screen that says you won
     ARTICLE = 13    # what the episode ends on
 
+    # The Advance's screen, which its tests read. A build of another size reads its own (#across).
     ACROSS = FirstPerson::ACROSS
     DOWN = FirstPerson::DOWN
 
@@ -125,6 +126,35 @@ module Wolf3D
     # How far outside the rows the main menu's bevelled window is drawn.
     WINDOW_PAD_X = 8
     WINDOW_PAD_Y = 6
+
+    # ### The original's places
+    #
+    # A screen that holds the original's puts each list where the original does, rather than
+    # centring it. Each is a CP_iteminfo (wolf4sdl: wl_menu.cpp, MainItems, LSItems, NewEitems and
+    # NewItems, with the places from wl_menu.h): the gun stands at +x+, the first row at +y+, the
+    # words +indent+ to the right of the gun, and each row +spacing+ under the last. DrawMenu steps
+    # 13 a row; the episode list has an empty row between each two, so its names are 26 apart.
+    Places = Data.define(:x, :y, :indent, :spacing)
+    ORIGINAL_ROWS = Ractor.make_shareable({
+      main: Places.new(x: 76, y: 55, indent: 24, spacing: 13),       # MENU_X, MENU_Y
+      slots: Places.new(x: 85, y: 55, indent: 24, spacing: 13),      # LSM_X, LSM_Y
+      episodes: Places.new(x: 10, y: 23, indent: 88, spacing: 26),   # NE_X, NE_Y
+      difficulty: Places.new(x: 50, y: 100, indent: 24, spacing: 13) # NM_X, NM_Y
+    })
+
+    # ...and what goes round them. The main menu's window is DrawWindow (MENU_X - 8, MENU_Y - 3,
+    # MENU_W, ...), as tall as its rows and six more (MENU_H). Its plate is at (84, 0) and the load
+    # and save plates at (60, 0) (DrawMainMenu, DrawLoadSaveScreen). "How tough are you?" is
+    # printed at (NM_X + 20, NM_Y - 32), and the portrait drawn at (NM_X + 185, NM_Y + 7)
+    # (DrawNewGame, DrawNewGameDiff). "Which episode to play?" is centred at row 2 (DrawNewEpisode).
+    ORIGINAL_WINDOW_W = 178
+    ORIGINAL_WINDOW_LEFT = 8
+    ORIGINAL_WINDOW_UP = 3
+    ORIGINAL_MENU_PLATE_X = 84
+    ORIGINAL_SLOT_PLATE_X = 60
+    ORIGINAL_HOW_TOUGH = [70, 68].freeze
+    ORIGINAL_PORTRAIT = [235, 107].freeze
+    ORIGINAL_WHICH_EPISODE_Y = 2
 
     # WHAT THE MAIN MENU SAYS, and two of its five rows say something else once a game is on —
     # which is exactly what the original does with its pause menu. It does not open a second
@@ -453,12 +483,11 @@ module Wolf3D
 
     def declare_menu
       rows = NEW_GAME + [LOAD_GAME, SAVE_GAME, VIEW_SCORES] + SOUND + BACK
-      at = layout_for(rows)
-      y = rows_top(@art.height(:menu_heading) + HEADING_GAP, MENU_ROWS)
+      at, y = rows_for(:main, rows, under: @art.height(:menu_heading) + HEADING_GAP, count: MENU_ROWS)
       @b.scene(:main_menu) do
         draw_background
         draw_stripes
-        @b.blit :menu_menu_heading, even((ACROSS - @art.width(:menu_heading)) / 2), 0
+        @b.blit :menu_menu_heading, plate_x(:menu_heading, ORIGINAL_MENU_PLATE_X), 0
         draw_window_frame(at, y, MENU_ROWS)
         picked = draw_rows(:main, at, y) do |m|
           m.item(NEW_GAME, showing: @in_game) { start_or_end_game }
@@ -499,14 +528,14 @@ module Wolf3D
     # menu. The block says what picking slot +n+ does.
     def declare_slot_screen(scene_name, heading, &pick)
       words = SavedGames::LABELS
-      at = layout_for(words.map { |label| "#{label} 10" })
-      y = rows_top(@art.height(heading) + HEADING_GAP, SavedGames::SLOTS)
+      at, y = rows_for(:slots, words.map { |label| "#{label} 10" }, under: @art.height(heading) + HEADING_GAP,
+                                                                  count: SavedGames::SLOTS)
       episode_x = at.rows_x + widest([SavedGames::EPISODE]) + NUMBER_GAP
       number_x = at.rows_x + widest(words) + NUMBER_GAP
       @b.scene(scene_name) do
         draw_background
         draw_stripes
-        @b.blit :"menu_#{heading}", even((ACROSS - @art.width(heading)) / 2), 0
+        @b.blit :"menu_#{heading}", plate_x(heading, ORIGINAL_SLOT_PLATE_X), 0
         @saved.refresh_labels
         picked = draw_rows(scene_name, at, y) do |m|
           (0...SavedGames::SLOTS).each do |n|
@@ -601,7 +630,7 @@ module Wolf3D
     def draw_score_table
       draw_background
       draw_stripes
-      @b.blit :menu_high_scores, even((ACROSS - @art.width(:high_scores)) / 2), 0
+      @b.blit :menu_high_scores, even((across - @art.width(:high_scores)) / 2), 0
       @b.blit :menu_name_label, HighScores::NAME_X, HighScores::NAME_LABEL_Y
       @b.blit :menu_level_label, HighScores::FLOOR_X, HighScores::NAME_LABEL_Y
       @b.blit :menu_score_label, HighScores::SCORE_X + 16, HighScores::NAME_LABEL_Y
@@ -703,11 +732,11 @@ module Wolf3D
     def offers_episodes? = @episodes.length > 1
 
     def declare_episodes
-      at = layout_for(EPISODE_NAMES)
-      y = rows_top(below_heading, EPISODE_NAMES.length)
+      at, y = rows_for(:episodes, EPISODE_NAMES, under: below_heading)
       @b.scene(:episode_menu) do
         draw_background
-        @b.draw_text WHICH_EPISODE, :center, HEADING_Y, colour(TEXT), font: HEADING
+        @b.draw_text WHICH_EPISODE, :center, original_places? ? ORIGINAL_WHICH_EPISODE_Y : HEADING_Y, colour(TEXT),
+                     font: HEADING
         picked = draw_rows(:episodes, at, y) do |m|
           EPISODE_NAMES.each_with_index do |name, n|
             slot = @episodes[n + 1]
@@ -728,11 +757,14 @@ module Wolf3D
     # --- THE DIFFICULTY SCREEN ---------------------------------------------------------------
 
     def declare_difficulty
-      at = layout_for(DIFFICULTIES.map { |(_, words, _)| words })
-      y = rows_top(below_heading, DIFFICULTIES.length)
+      at, y = rows_for(:difficulty, DIFFICULTIES.map { |(_, words, _)| words }, under: below_heading)
       @b.scene(:difficulty_menu) do
         draw_background
-        @b.draw_text HOW_TOUGH, :center, HEADING_Y, colour(TEXT), font: HEADING
+        if original_places?
+          @b.draw_text HOW_TOUGH, *ORIGINAL_HOW_TOUGH, colour(TEXT), font: HEADING
+        else
+          @b.draw_text HOW_TOUGH, :center, HEADING_Y, colour(TEXT), font: HEADING
+        end
         picked = draw_rows(:difficulty, at, y) do |m|
           DIFFICULTIES.each do |(setting, words, _)|
             m.item(words) { @view.difficulty = Guards.number_of(setting); start_game }
@@ -753,8 +785,13 @@ module Wolf3D
     # into twenty-four column walks to save three tests on a screen with nothing else to do.
     def draw_portrait(rows_y, picked)
       wide, tall = @art.size(DIFFICULTIES.first.last)
-      x = even(ACROSS - wide - PORTRAIT_MARGIN)
-      y = rows_y + (((DIFFICULTIES.length * ROW_STEP) - tall) / 2)
+      return draw_portrait_at(*ORIGINAL_PORTRAIT, picked) if original_places?
+
+      x = even(across - wide - PORTRAIT_MARGIN)
+      draw_portrait_at(x, rows_y + (((DIFFICULTIES.length * ROW_STEP) - tall) / 2), picked)
+    end
+
+    def draw_portrait_at(x, y, picked)
       DIFFICULTIES.each_with_index do |(_, _, portrait), n|
         @b.blit :"menu_#{portrait}", x, y if picked == n
       end
@@ -822,8 +859,8 @@ module Wolf3D
     # A BLACK BAND WITH A COLOURED RULE ALONG THE BOTTOM OF IT, which is what the heading plate
     # sits on. The band is wider than the plate, so it runs out either side of it.
     def draw_stripes
-      @b.fill_rect 0, STRIPE_Y, ACROSS, STRIPE_H, colour(0)
-      @b.fill_rect 0, STRIPE_Y + STRIPE_RULE, ACROSS, 1, colour(STRIPE)
+      @b.fill_rect 0, STRIPE_Y, across, STRIPE_H, colour(0)
+      @b.fill_rect 0, STRIPE_Y + STRIPE_RULE, across, 1, colour(STRIPE)
     end
 
     # THE BEVELLED WINDOW BEHIND THE ROWS: an outline in two colours, the lighter along the top
@@ -837,10 +874,16 @@ module Wolf3D
     # from the lettering's — a selector hanging outside the frame it points into reads as a
     # mistake.
     def draw_window_frame(at, y, rows)
+      return draw_window_at(at.gun_x - ORIGINAL_WINDOW_LEFT, y - ORIGINAL_WINDOW_UP, ORIGINAL_WINDOW_W,
+                            (rows * ROW_STEP) + (ORIGINAL_WINDOW_UP * 2)) if original_places?
+
       left = at.gun_x - WINDOW_PAD_X
       top = y - WINDOW_PAD_Y
       w = (at.rows_x - left) + at.wide + WINDOW_PAD_X
-      h = (rows * ROW_STEP) + (WINDOW_PAD_Y * 2)
+      draw_window_at(left, top, w, (rows * ROW_STEP) + (WINDOW_PAD_Y * 2))
+    end
+
+    def draw_window_at(left, top, w, h)
       @b.draw_rect_at left, top, w, 1, colour(BORDER)
       @b.draw_rect_at left, top, 1, h, colour(BORDER)
       @b.draw_rect_at left, top + h - 1, w, 1, colour(BORDER_SHADOW)
@@ -853,7 +896,7 @@ module Wolf3D
     # NO CURSOR OF THE FRAMEWORK'S OWN — the gun is drawn separately, because it is a picture
     # rather than a character and because it blinks.
     def draw_rows(name, at, y, &rows)
-      @b.menu(name, at: [at.rows_x, y], spacing: ROW_STEP, font: LETTERING, cursor: "",
+      @b.menu(name, at: [at.rows_x, y], spacing: at.spacing, font: LETTERING, cursor: "",
                     color: colour(TEXT), picked: colour(HIGHLIGHT), disabled: colour(DISABLED),
                     press: :a, repeat_every: HELD_REPEAT, &rows).picked
     end
@@ -862,7 +905,7 @@ module Wolf3D
     # with its muzzle flashing for about a ninth of one.
     def draw_gun_cursor(at, y, picked)
       tall = @art.height(:menu_gun)
-      row = (picked * ROW_STEP) + y + ((ROW_STEP - tall) / 2)
+      row = (picked * at.spacing) + y + ((ROW_STEP - tall) / 2)
       @blink += 1
       @blink = 0 if @blink >= BLINK_ON + BLINK_OFF
       if @blink < BLINK_ON
@@ -913,7 +956,21 @@ module Wolf3D
 
     # WHERE ONE SCREEN'S ROWS GO ACROSS: the column the lettering starts at, the column the gun
     # hangs in beside it, and how wide the widest row comes out.
-    Layout = Data.define(:rows_x, :gun_x, :wide)
+    # ...and how far apart the rows are.
+    Layout = Data.define(:rows_x, :gun_x, :wide, :spacing)
+
+    # WHERE SCREEN +which+ OF ORIGINAL_ROWS PUTS ITS ROWS, across and down: at the original's places
+    # on a screen that holds the original's, and centred otherwise, under a heading +under+ rows
+    # tall.
+    def rows_for(which, labels, under:, count: labels.length)
+      places = ORIGINAL_ROWS.fetch(which)
+      return [layout_for(labels), rows_top(under, count)] unless original_places?
+
+      [Layout.new(rows_x: places.x + places.indent, gun_x: places.x, wide: widest(labels), spacing: places.spacing),
+       places.y]
+    end
+
+    def original_places? = @view.layout.holds_original?
 
     # Worked out from the alphabet rather than counted in pixels, so a row can be reworded and
     # nothing here is left stale. The pair — the gun and the rows — is centred as one thing, so
@@ -921,16 +978,23 @@ module Wolf3D
     def layout_for(labels)
       room = @art.width(:menu_gun) + GUN_GAP
       wide = widest(labels)
-      x = [((ACROSS - room - wide) / 2) + room, room].max
-      Layout.new(rows_x: x, gun_x: even(x - room), wide: wide)
+      x = [((across - room - wide) / 2) + room, room].max
+      Layout.new(rows_x: x, gun_x: even(x - room), wide: wide, spacing: ROW_STEP)
     end
+
+    # How wide and tall the screen is.
+    def across = @view.layout.screen_w
+    def down = @view.layout.screen_h
+
+    # Where a plate +name+ goes across: centred, or at the original's column +original_x+.
+    def plate_x(name, original_x) = original_places? ? original_x : even((across - @art.width(name)) / 2)
 
     def widest(labels) = labels.map { |words| @b.text_width(words, font: LETTERING) }.max
 
     # WHERE A SCREEN'S ROWS BEGIN DOWN THE SCREEN: centred in whatever is left under its
     # heading, so no screen carries a row position typed in by hand and a list of six sits as
     # well as a list of four.
-    def rows_top(under, count) = under + ((DOWN - under - (count * ROW_STEP)) / 2)
+    def rows_top(under, count) = under + ((down - under - (count * ROW_STEP)) / 2)
 
     def below_heading = HEADING_Y + @b.text_height(font: HEADING) + HEADING_GAP
 
