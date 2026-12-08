@@ -28,20 +28,23 @@ class TestEndOfFloor < Minitest::Test
   SECONDS = 70
 
   # +index+ is which floor of the whole game this is, ten to an episode.
-  def one_empty_floor(index)
+  # +also+ is another floor of the game held beside it, which is never played.
+  def one_empty_floor(index, also: nil)
     empty = Wolf3D::Level.new(name: "empty", width: 4, height: 4,
                               walls: Array.new(16, Wolf3D::Level::FLOOR), things: Array.new(16, 0))
-    floor = Wolf3D::Floors::Floor.new(index:, level: empty, doors: nil, pushwalls: nil, lifts: nil, guards: nil,
-                                      scenery: nil)
-    Wolf3D::Floors.new([floor])
+    floors = [index, also].compact.map do |at|
+      Wolf3D::Floors::Floor.new(index: at, level: empty, doors: nil, pushwalls: nil, lifts: nil, guards: nil,
+                                scenery: nil)
+    end
+    Wolf3D::Floors.new(floors)
   end
 
   # +size+ is a screen of another size than the Advance's, which builds for a computer (as
   # Field#cartridge_of does), and +art+ the menu art to write the screen in, or nil for the
   # framework's font.
   def tally_cartridge(kills:, kill_total:, secrets:, secret_total:, treasures:, treasure_total:,
-                      score:, keys:, index:, played:, size: nil, art: nil)
-    floors = one_empty_floor(index)
+                      score:, keys:, index:, played:, size: nil, art: nil, also: nil)
+    floors = one_empty_floor(index, also: also)
     VBlank.game("TALLY", consoles: %i[gba]) do
       screen :bitmap, tear_free: true, size: size
       lettering = Wolf3D::BigLettering.new(build: self, art: art, printed: Tally::PRINTED, figures: true)
@@ -77,9 +80,9 @@ class TestEndOfFloor < Minitest::Test
   # figures that count are only the ones a test names.
   def finish_floor(pressing: ->(_) { [] }, frames: COUNTED, kills: 0, kill_total: 0, secrets: 0, secret_total: 0,
                    treasures: 0, treasure_total: 0, score: 0, keys: 0, index: 0, played: 90 * SECONDS,
-                   size: nil, art: nil)
+                   size: nil, art: nil, also: nil)
     program = tally_cartridge(kills:, kill_total:, secrets:, secret_total:, treasures:, treasure_total:,
-                              score:, keys:, index:, played:, size:, art:)
+                              score:, keys:, index:, played:, size:, art:, also:)
     Reference.new.input_each_frame { |f| pressing.call(f) + (f == LIFT_ARRIVES ? [:l] : []) }
              .run(program, frames: frames)
   end
@@ -322,10 +325,12 @@ class TestEndOfFloor < Minitest::Test
 
   # --- on a screen that holds the original's ---
 
-  # THE ORIGINAL'S PLACES, in its 8-pixel cells (wolf4sdl: wl_inter.cpp, LevelCompleted): Write
+  # The original's places, in its 8-pixel cells (wolf4sdl: wl_inter.cpp, LevelCompleted): Write
   # (14, 2, "floor\ncompleted"), Write (14, 7, STR_BONUS), Write (16, 10, STR_TIME), Write (16, 12,
   # STR_PAR), which is " par", and the three ratios, Write (9, 14), (5, 16) and (1, 18), each of which
   # ends in a % at cell 37 (STR_RAT2KILL and the rest, foreign.h). The time is drawn from cell 26.
+  # The floor's number is Write (26, 2, itoa (mapon + 1)), from the left: a tenth floor held beside
+  # the first makes the number room for two places, and the first's 1 still starts at cell 26.
   # Each is the first picture of its line, compared whole.
   ORIGINAL_PLACES = {
     tally_f: [112, 16],        # FLOOR
@@ -336,11 +341,12 @@ class TestEndOfFloor < Minitest::Test
     tally_k: [72, 112],        # KILL RATIO
     tally_s: [40, 128],        # SECRET RATIO
     tally_percent: [296, 112], # ...and its %
-    tally_0: [208, 96]         # The par time's first numeral
+    tally_0: [208, 96],        # The par time's first numeral
+    tally_1: [208, 16]         # The floor's number, from the left at cell 26
   }.freeze
 
   def test_a_screen_that_holds_the_original_writes_the_tally_at_its_places
-    screen = finish_floor(size: [320, 200], art: tally_art).screen
+    screen = finish_floor(size: [320, 200], art: tally_art, also: 9).screen
 
     ORIGINAL_PLACES.each do |name, (x, y)|
       assert_equal tally_art.picture(name, Wolf3D::Palette.game)[:data], picture_on(screen, x, y),

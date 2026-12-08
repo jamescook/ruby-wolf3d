@@ -384,7 +384,7 @@ module Wolf3D
 
     def draw_original_floor_figures
       write_at FLOOR.strip, Original::FLOOR
-      @lettering.draw_figure @floor_number[@playthrough.floor], *Original::FLOOR_NUMBER, digits: @floor_digits
+      draw_original_floor_number
       write_at HEADING, Original::COMPLETED
       write_at BONUS, Original::BONUS
       @lettering.draw_figure @shown_bonus, Original::BONUS_ENDS - (BONUS_DIGITS * LETTER), Original::BONUS[1],
@@ -401,6 +401,20 @@ module Wolf3D
           @lettering.draw_figure @shown[name], Original::PERCENT_X - (3 * LETTER), y, digits: 3
         end
         @lettering.write "%", Original::PERCENT_X, y
+      end
+    end
+
+    # The floor's number from cell 26, as Write (26, 2, itoa (mapon + 1)) writes it: from the left,
+    # so floor 1 is one numeral at cell 26 and floor 10 two.
+    def draw_original_floor_number
+      x, y = Original::FLOOR_NUMBER
+      number = @floor_number[@playthrough.floor]
+      return @lettering.draw_figure(number, x, y, digits: 1) if @floor_digits == 1
+
+      if number < 10
+        @lettering.draw_figure number, x, y, digits: 1
+      else
+        @lettering.draw_figure number, x, y, digits: @floor_digits
       end
     end
 
