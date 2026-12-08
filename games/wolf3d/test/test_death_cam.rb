@@ -71,6 +71,15 @@ class TestDeathCam < Minitest::Test
                  square_on(run.screen, 312, 56, 8, 16), "and ! at the right edge"
   end
 
+  # ...and the original paints the frame round the view again before the replay (wolf4sdl:
+  # wl_act2.cpp, A_StartDeathCam, DrawPlayBorder). Its dark line runs along row 3, over the window.
+  def test_on_a_screen_that_holds_the_original_the_frame_is_back_for_the_replay
+    run = played(frames: words_gone + 6, size: [320, 200])
+
+    assert_equal Cam::REPLAY, run[:death_cam_stage]
+    assert_equal palette[0], run.screen.pixel(160, 3), "the frame's dark line"
+  end
+
   # THE ANGLE IS THE ORIGINAL'S FROM WHERE YOU STOOD WHEN YOU KILLED HIM, not from where you walked to.
   def test_you_are_set_down_in_front_of_him_facing_him
     run = played(frames: words_gone, walking: true)

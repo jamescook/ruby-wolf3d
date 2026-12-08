@@ -293,6 +293,9 @@ module Wolf3D
         else
           @showing = 0
           @playthrough.start(:next_floor, secret: @view.lift_secret)
+          # The ground has covered the frame round the view, and the original paints it again as it
+          # leaves (wolf4sdl: wl_inter.cpp, LevelCompleted, DrawPlayBorder). A view with no frame has none.
+          @view.repaint_border if @layout.framed?
         end
       end
     end

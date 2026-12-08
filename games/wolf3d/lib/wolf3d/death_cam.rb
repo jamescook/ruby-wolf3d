@@ -73,13 +73,15 @@ module Wolf3D
 
     # +sines+ is the view's table, because the angle to the body is found by trying them. +lasting+
     # is what a saved game holds, which the spot you killed him from is part of (gamestate.killx).
-    def initialize(build:, player:, sines:, victory:, lettering:, lasting:)
+    # +view+ is the view, whose frame is painted again after the words.
+    def initialize(build:, player:, sines:, victory:, lettering:, lasting:, view:)
       @b = build
       @layout = ScreenLayout.of(build)
       @player = player
       @sines = sines
       @victory = victory
       @lettering = lettering
+      @view = view
       @lasting = lasting
       declare
     end
@@ -220,6 +222,9 @@ module Wolf3D
       @holding = 0
       @stage = REPLAY
       @mind.fall_again(@boss)
+      # The words' ground covered the frame round the view, which the original paints again before
+      # the replay (wolf4sdl: wl_act2.cpp, A_StartDeathCam, DrawPlayBorder). A view with no frame has none.
+      @view.repaint_border if @layout.framed?
     end
 
     # THE ANGLE IS FOUND BY TRYING THEM ALL, once in a game: the one whose heading has the most of

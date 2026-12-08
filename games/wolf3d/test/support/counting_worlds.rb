@@ -69,5 +69,9 @@ module Wolf3DTest
       @treasure_total = build.var :treasure_total, treasure
       @lift_secret = build.var :lift_secret, 0
     end
+
+    # A view with no frame round it has none to paint again (FirstPerson#repaint_border).
+    def repaint_border
+    end
   end
 end

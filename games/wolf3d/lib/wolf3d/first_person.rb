@@ -684,6 +684,10 @@ module Wolf3D
       @bar.painted_over
     end
 
+    # A screen drawn over the view and its frame, but not the bar, has been up: the screen between
+    # floors, or the death cam's words. The frame is painted again.
+    def repaint_border = @border&.painted_over
+
     # The bar alone, under a screen that leaves it showing as the original's does: the screen that
     # says you won is drawn over the view only (wl_inter.cpp, Victory, clears 320 by 160).
     def draw_bar = @bar.draw
@@ -1208,7 +1212,7 @@ module Wolf3D
     def declare_death_cam
       return unless @behaviour.any?(:cam)
 
-      @cam = DeathCam.new(build: @b, player: @player, sines: @sin, victory: @victory, lettering: big_lettering,
+      @cam = DeathCam.new(build: @b, player: @player, sines: @sin, victory: @victory, lettering: big_lettering, view: self,
                           lasting: @lasting)
       @b.func(:show_replay_words, fast: false) do
         @cam.draw
