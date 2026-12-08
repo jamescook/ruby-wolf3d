@@ -73,9 +73,52 @@ class TestScreenLayout < Minitest::Test
     refute_equal ground, screen.pixel(2, 159), "the row above it is the frame"
   end
 
+  # THE ORIGINAL'S FIELD OF VIEW on the original's screen. CalcProjection (wolf4sdl: wl_main.cpp)
+  # gives the pixel i places from the middle of the view the angle atan(i * VIEWGLOBAL / viewwidth /
+  # facedist), with VIEWGLOBAL 0x10000 and facedist FOCALLENGTH 0x5700 + MINDIST 0x5800 (wl_def.h).
+  # So the edge of the view is atan(0x8000 / 0xAF00) from the middle, about 36 degrees, whatever
+  # the view's width.
+  #
+  # Stood in the walled field facing east, the corner where the far wall meets the wall on the left
+  # is at that angle's tangent from the middle, scaled to the half view's 152 pixels. Read off the
+  # screen as the column where the far wall's shade starts.
+  FACEDIST = 0x5700 + 0x5800
+  VIEWGLOBAL = 0x10000
+
+  def test_a_320_by_200_build_sees_the_originals_field_of_view
+    eye_x = 3.5
+    eye_y = 8.5
+    far_wall = Field::SIDE - 1                   # The inside face of the east wall
+    left_wall = 1                                # ...and of the north wall
+    tangent = (eye_y - left_wall) / (far_wall - eye_x)
+    half = ORIGINAL_VIEW[2] / 2
+    expected = ORIGINAL_VIEW[0] + half - (half * tangent * FACEDIST / (VIEWGLOBAL / 2))
+
+    assert_in_delta expected, far_wall_starts_at(corner_screen), Wolf3D::FirstPerson::COLUMN_W,
+                    "the corner lands where the original's projection puts it"
+  end
+
   private
 
   def view_of_layout(layout) = [layout.view_x, layout.view_y, layout.view_w, layout.view_h]
+
+  # The first column from the left of the view where the row just under the eye line shows the far
+  # wall's face. The fixture paints a wall's lit picture in ink 16 (20 on its diagonal) and its dark
+  # one in 24 (28), so the shade says which face a column shows.
+  def far_wall_starts_at(screen)
+    row = ORIGINAL_VIEW[1] + (ORIGINAL_VIEW[3] / 2) + 1
+    shade = { colour(16) => :lit, colour(20) => :lit, colour(24) => :dark, colour(28) => :dark }
+    far = shade.fetch(screen.pixel(160, row))
+    (ORIGINAL_VIEW[0]...160).find { |x| shade[screen.pixel(x, row)] == far }
+  end
+
+  # Stood at (3, 8) of the walled field, facing east, on the original's screen.
+  def corner_screen
+    Ractor.current[:screen_layout_corner_screen] ||= begin
+      program = view_of(arena(player: [3, 8]), standing: false, size: [320, 200])
+      Reference.new.run(program, frames: 3).screen
+    end
+  end
 
   def colour(index) = Wolf3D::Palette.game[index]
 

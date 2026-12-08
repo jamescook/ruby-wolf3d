@@ -167,9 +167,45 @@ module Wolf3D
     # independently of SPREAD and the picture is stretched one way or the other — walls too
     # squat for the width of the view, or too tall for it.
     #
-    # A wider view has more strips, each SPREAD apart, so its lens is wider too.
+    # ### Two projections
+    #
+    # On the Advance's screen each strip's ray is SPREAD past the one before, so the view is as wide
+    # as its strips make it: about 62 degrees over sixty.
+    #
+    # On a screen that holds the original's, the view is the original's own. CalcProjection gives
+    # the ray through each pixel the angle whose tangent is its distance from the middle over the
+    # focal length (wolf4sdl: wl_main.cpp), so the screen is a flat window and the view is about 72
+    # degrees however wide it is: the edge's tangent is VIEWGLOBAL / 2 over FOCALLENGTH + MINDIST.
+    # A table holds the angle of each strip's middle (#strip_turns), rounded to a unit of TURN.
     def self.half_view(layout) = (layout.strips - 1) * SPREAD / 2.0 # Angle units from the middle to the edge
-    def self.wall_scale(layout) = (layout.view_w / 2) / Math.tan(half_view(layout) * 2 * Math::PI / TURN)
+
+    # The tangent of the angle from the middle of the view to its edge.
+    def self.edge_tangent(layout)
+      return Rational(VIEW_GLOBAL / 2, FOCAL_LENGTH + MIN_DIST) if layout.holds_original?
+
+      Math.tan(half_view(layout) * 2 * Math::PI / TURN)
+    end
+
+    def self.wall_scale(layout) = (layout.view_w / 2) / edge_tangent(layout).to_f
+
+    # Each strip's angle from the middle of the view, in units of TURN, where the original's
+    # projection is used; nil where the strips are SPREAD apart.
+    def self.strip_turns(layout)
+      return nil unless layout.holds_original?
+
+      half = layout.view_w / 2.0
+      focal = wall_scale(layout)
+      Array.new(layout.strips) do |col|
+        middle = (col * COLUMN_W) + (COLUMN_W / 2.0) - half
+        (Math.atan(middle / focal) * TURN / (2 * Math::PI)).round
+      end
+    end
+
+    # The original's projection (wolf4sdl: wl_main.cpp, FOCALLENGTH and VIEWGLOBAL; wl_def.h, MINDIST),
+    # in its global units, where a cell is 0x10000.
+    FOCAL_LENGTH = 0x5700
+    MIN_DIST = 0x5800
+    VIEW_GLOBAL = 0x10000
 
     HALF_VIEW = half_view(ScreenLayout::ADVANCE)
     WALL_SCALE = wall_scale(ScreenLayout::ADVANCE)
@@ -211,6 +247,7 @@ module Wolf3D
       @b = build
       @layout = ScreenLayout.of(build)
       @wall_scale = self.class.wall_scale(@layout)
+      @projected = !self.class.strip_turns(@layout).nil? # The original's projection, or strips SPREAD apart
       @atlas = atlas
       # HOW THE WORLD IS PACED: PACING, unless the builder asks for the other setting. The tests
       # of keeping time build both.
@@ -659,6 +696,8 @@ module Wolf3D
       # part this view builds.
       @lasting = LastingState.new(build: b)
       @sin = b.table :sin, (0...TURN).map { |a| Math.sin(a * 2 * Math::PI / TURN) }
+      # Each strip's angle from the middle, with the original's projection. See "Two projections".
+      @strip_turn = b.table :strip_turn, self.class.strip_turns(@layout) if @projected
 
       # One over the sine, which is what the walk below needs: how far along a ray it is from
       # one grid line to the next. Worked out here once for every angle rather than divided
@@ -943,7 +982,7 @@ module Wolf3D
       # The first ray points at the left edge of the view, half the fan round from where the
       # player is looking.
       @ang = @player.angle
-      @ang -= (@layout.strips - 1) * SPREAD / 2
+      @ang -= (@layout.strips - 1) * SPREAD / 2 unless @projected
     end
 
     # THE GUN GOES WHEN YOU DO, which is the original's own behaviour: dying puts the weapon
@@ -1696,7 +1735,9 @@ module Wolf3D
 
       # Which way the ray points, and how far along it from one grid line to the next — one
       # answer for the lines running one way, one for the lines running the other. The angle was
-      # left pointing here by the ray before this one; see #place_eye.
+      # left pointing here by the ray before this one; see #place_eye. With the original's
+      # projection, each strip's angle is read from its table instead.
+      @ang = @player.angle + @strip_turn[col] if @projected
       @dx = @sin[@ang + QUARTER]
       @dy = @sin[@ang]
       @deltax = @reach[@ang + QUARTER]
@@ -1777,7 +1818,11 @@ module Wolf3D
 
       # Correct for the fan: a ray angled away from centre travels further to reach the same
       # flat wall, and without this a straight wall bows outward at the edges of the view.
-      @depth = @dist * @sin[(col * SPREAD) + QUARTER - ((@layout.strips - 1) * SPREAD / 2)]
+      if @projected
+        @depth = @dist * @sin[@strip_turn[col] + QUARTER]
+      else
+        @depth = @dist * @sin[(col * SPREAD) + QUARTER - ((@layout.strips - 1) * SPREAD / 2)]
+      end
 
       # ...AND NO NEARER THAN THIS, which is not about perspective. See NEAREST.
       @depth.clamp!(NEAREST, FAR)
@@ -1804,7 +1849,7 @@ module Wolf3D
       draw_strip(col)
 
       # ...and leave the angle pointing at the next strip along.
-      @ang += SPREAD
+      @ang += SPREAD unless @projected
     end
 
     # Does this floor have a lift at all? Every lever test is built only when it does — see the
