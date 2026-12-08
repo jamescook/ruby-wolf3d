@@ -595,17 +595,18 @@ class TestMenus < Minitest::Test
     assert_operator seen.last, :>, seen.first, "and has walked right by the time it settles"
   end
 
-  # ON A SCREEN AS WIDE AS THE ORIGINAL'S, there is nothing to drift over: the picture is shown
-  # whole, every column of it, at the frame where the Advance's window has walked right.
-  def test_a_screen_as_wide_as_the_original_shows_the_picture_whole
-    cut = self.class.art.picture(:credits, palette)
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, there is nothing to drift over and no row to give up:
+  # the picture is shown whole, every column and every one of its 200 rows, from the top left, at
+  # the frame where the Advance's window has walked right.
+  def test_a_screen_that_holds_the_original_shows_the_picture_whole
+    painted = self.class.pictures.picture(:credits)
     run = play(frames: 200, program: self.class.on_the_credits_whole)
-    left = (320 - cut[:width]) / 2
-    top = (200 - cut[:height]) / 2
+    row = ->(y) { painted.rows[y].map { |ink| palette[ink] } }
+    shown = ->(y) { (0...painted.width).map { |x| run.screen.pixel(x, y) } }
 
     assert_equal Menus::CREDITS, run[:menus_screen]
-    assert_equal cut[:data][0, cut[:width]], (0...cut[:width]).map { |x| run.screen.pixel(left + x, top) },
-                 "the first row of the picture, every column of it"
+    assert_equal row.call(0), shown.call(0), "the first row of the picture, every column of it"
+    assert_equal row.call(199), shown.call(199), "and the last, which the Advance's screen gives up"
   end
 
   # ON A SCREEN THAT HOLDS THE ORIGINAL'S, each list is where its CP_iteminfo puts it (wolf4sdl:

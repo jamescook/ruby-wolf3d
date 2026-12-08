@@ -432,7 +432,7 @@ module Wolf3D
     # to the next of them, or for anybody to touch the pad, which opens the menu. The whole
     # attract loop is three of these.
     def still_screen(name, art, after:, holding:)
-      wide, tall = @art.size(art)
+      wide, tall = @art.size(art, rows: MenuArt.rows_on(@b))
       travel = (wide - @view.layout.screen_w) / 2
       @b.scene(name) do
         show(art, wide: wide, tall: tall, travel: travel, over: holding)

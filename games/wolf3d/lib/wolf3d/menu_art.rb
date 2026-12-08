@@ -55,6 +55,10 @@ module Wolf3D
       end
     end
 
+    # How many rows of a picture painted for the original's whole screen the build's screen shows:
+    # all 200 on a screen that tall, fewer on a shorter one.
+    def self.rows_on(build) = [ScreenLayout.of(build).screen_h, ScreenLayout::ORIGINAL_H].min
+
     # +vgagraph+ is a release whose pictures have names. Nil for a release we cannot name, and
     # then there are no menus in the game's own art to draw.
     def self.of(vgagraph)
@@ -68,9 +72,12 @@ module Wolf3D
 
     # ONE PICTURE, as the framework's `image` wants it: a width, a height, and its pixels as
     # colours rather than as numbers into Wolfenstein's table.
-    def picture(name, palette)
+    #
+    # +rows+ is how many rows a picture painted for the original's whole screen is cut to (.rows_on).
+    # The original's own 200 cut none.
+    def picture(name, palette, rows: DOWN)
       pic = @vg.picture(name)
-      return shortened(pic, palette) if FULL_SCREEN.include?(name)
+      return shortened(pic, palette, rows) if FULL_SCREEN.include?(name)
 
       { width: pic.width, height: pic.height,
         data: pic.rows.flat_map { |row| row.map { |ink| palette[ink] } } }
@@ -82,13 +89,13 @@ module Wolf3D
     #
     # Read from Vgagraph::SIZES rather than the copy, so a whole build knows them before any copy is
     # read; both releases hold their pictures at those sizes.
-    def size(name)
+    def size(name, rows: DOWN)
       width, height = Vgagraph::SIZES.fetch(name) do
         raise KeyError, "Vgagraph::SIZES holds no size for #{name}, and a whole build reads no VGAGRAPH." unless @vg
 
         @vg.size(name)
       end
-      FULL_SCREEN.include?(name) ? [width, DOWN] : [width, height]
+      FULL_SCREEN.include?(name) ? [width, rows] : [width, height]
     end
 
     def width(name) = size(name).first
@@ -108,15 +115,15 @@ module Wolf3D
 
     # SHORTER, AND NOT NARROWER. Every column is kept, so nothing across the picture is ever
     # squeezed; the window is moved over it instead.
-    def shortened(pic, palette)
-      unless pic.height >= DOWN
+    def shortened(pic, palette, down)
+      unless pic.height >= down
         raise ArgumentError,
-              "A picture #{pic.height} rows tall is shorter than this #{DOWN}-row screen. " \
+              "A picture #{pic.height} rows tall is shorter than this #{down}-row screen. " \
               "Only a picture painted taller has rows to give up."
       end
 
-      rows = keep(pic, self.class.brightness_of(palette), pic.height - DOWN)
-      { width: pic.width, height: DOWN,
+      rows = keep(pic, self.class.brightness_of(palette), pic.height - down)
+      { width: pic.width, height: down,
         data: rows.flat_map { |y| (0...pic.width).map { |x| palette[pic[x, y]] } } }
     end
 
