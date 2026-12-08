@@ -113,12 +113,15 @@ class TestDying < Minitest::Test
 
   # --- on the original's screen ----------------------------------------------
 
-  ORIGINAL = Wolf3D::ScreenLayout.for(320, 200)
+  # The original's view window, x, y, across and down (wolf4sdl: wl_main.cpp, SetViewSize at the
+  # default size; test_screen_layout.rb works it out).
+  ORIGINAL_VIEW = [8, 4, 304, 152].freeze
 
   # The same promise for the original's view, 304 by 152, whose prime and step are worked out
   # rather than written down.
   def test_the_step_reaches_every_pixel_of_the_originals_view_exactly_once
-    area = Wolf3D::Fizzle::Area.view(ORIGINAL)
+    x, y, across, down = ORIGINAL_VIEW
+    area = Wolf3D::Fizzle::Area.of(x:, y:, across:, down:)
     seen = {}
     at = 1
     (area.modulus - 1).times do
@@ -130,12 +133,13 @@ class TestDying < Minitest::Test
     assert_operator area.modulus, :>, area.pixels, "which covers every pixel of the view"
   end
 
-  # THE ORIGINAL DOTS OVER ITS VIEW WINDOW, 304 by 152 at (8, 4) (wolf4sdl: wl_game.cpp, Died, which
+  # The original dots over its view window, 304 by 152 at (8, 4) (wolf4sdl: wl_game.cpp, Died, which
   # fizzles over viewscreenx, viewscreeny, viewwidth and viewheight), and nothing round it.
   def test_on_the_original_screen_the_whole_view_window_goes_red
     screen = Reference.new.run(dying_program(size: [320, 200]), frames: FRAMES).screen
-    across = (ORIGINAL.view_x...(ORIGINAL.view_x + ORIGINAL.view_w)).to_a
-    down = (ORIGINAL.view_y...(ORIGINAL.view_y + ORIGINAL.view_h)).to_a
+    x, y, wide, tall = ORIGINAL_VIEW
+    across = (x...(x + wide)).to_a
+    down = (y...(y + tall)).to_a
 
     assert across.product(down).all? { |x, y| screen.pixel(x, y) == RED }, "every pixel of the window"
     assert_equal [GROUND], [[0, 0], [4, 100], [315, 100], [100, 2]].map { |x, y| screen.pixel(x, y) }.uniq,

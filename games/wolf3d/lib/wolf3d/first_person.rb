@@ -181,7 +181,7 @@ module Wolf3D
 
     # The tangent of the angle from the middle of the view to its edge.
     def self.edge_tangent(layout)
-      return Rational(VIEW_GLOBAL / 2, FOCAL_LENGTH + MIN_DIST) if layout.original_screen?
+      return ORIGINAL_EDGE_TANGENT if layout.original_screen?
 
       Math.tan(half_view(layout) * 2 * Math::PI / TURN)
     end
@@ -206,6 +206,10 @@ module Wolf3D
     FOCAL_LENGTH = 0x5700
     MIN_DIST = 0x5800
     VIEW_GLOBAL = 0x10000
+    # ...and the tangent of the angle from the middle of its view to the edge, VIEWGLOBAL / 2 over
+    # FOCALLENGTH + MINDIST, the same however wide the view is (CalcProjection). GuardMind::AIM is
+    # read from it too.
+    ORIGINAL_EDGE_TANGENT = Rational(VIEW_GLOBAL / 2, FOCAL_LENGTH + MIN_DIST)
 
     HALF_VIEW = half_view(ScreenLayout::ADVANCE)
     WALL_SCALE = wall_scale(ScreenLayout::ADVANCE)
