@@ -595,6 +595,19 @@ class TestMenus < Minitest::Test
     assert_operator seen.last, :>, seen.first, "and has walked right by the time it settles"
   end
 
+  # ON A SCREEN AS WIDE AS THE ORIGINAL'S, there is nothing to drift over: the picture is shown
+  # whole, every column of it, at the frame where the Advance's window has walked right.
+  def test_a_screen_as_wide_as_the_original_shows_the_picture_whole
+    cut = self.class.art.picture(:credits, palette)
+    run = play(frames: 200, program: self.class.on_the_credits_whole)
+    left = (320 - cut[:width]) / 2
+    top = (200 - cut[:height]) / 2
+
+    assert_equal Menus::CREDITS, run[:menus_screen]
+    assert_equal cut[:data][0, cut[:width]], (0...cut[:width]).map { |x| run.screen.pixel(left + x, top) },
+                 "the first row of the picture, every column of it"
+  end
+
   # --- ON THE CONSOLE --------------------------------------------------------------------------
 
   # THE SAME WALK ON REAL HARDWARE. The screen is read out of the memory it lives in rather than
@@ -790,9 +803,16 @@ class TestMenus < Minitest::Test
       end
     end
 
-    def cartridge(episodes: 1, floors: floors_for(episodes), starting_on: Menus::NOTICE)
+    # ...and the credits on a screen of the original's 320 by 200.
+    def on_the_credits_whole
+      Ractor.current[:menus_on_the_credits_whole] ||=
+        cartridge(episodes: 1, starting_on: Menus::CREDITS, size: [320, 200])
+    end
+
+    # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.
+    def cartridge(episodes: 1, floors: floors_for(episodes), starting_on: Menus::NOTICE, size: nil)
       menu_art = art
-      cartridge_of(floors, sound: 1, lettering: menu_art) do |b, view, settings|
+      cartridge_of(floors, sound: 1, lettering: menu_art, size: size) do |b, view, settings|
         menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
                                   settings: settings, starting_on: starting_on)
         b.game_loop { menus.update }

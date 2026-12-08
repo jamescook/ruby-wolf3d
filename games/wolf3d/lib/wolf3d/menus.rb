@@ -403,7 +403,7 @@ module Wolf3D
     # attract loop is three of these.
     def still_screen(name, art, after:, holding:)
       wide, tall = @art.size(art)
-      travel = (wide - ACROSS) / 2
+      travel = (wide - @view.layout.screen_w) / 2
       @b.scene(name) do
         show(art, wide: wide, tall: tall, travel: travel, over: holding)
         @waited += 1
@@ -421,8 +421,9 @@ module Wolf3D
 
     # THE PICTURE: centred where it fits, and where it does not, the SCREEN drifts across it.
     #
-    # The title and the credits were painted a third wider than this screen, and squeezing them
-    # to fit is what turns their lettering to mush (see MenuArt). So nothing is squeezed across:
+    # The title and the credits were painted for the original's 320 columns. A screen that wide
+    # shows them whole. The Advance's is a quarter narrower, and squeezing them to fit is what
+    # turns their lettering to mush (see MenuArt). So nothing is squeezed across:
     # every column is kept and the window walks over the eighty that do not fit, out and back,
     # over about four fifths of the time the screen is up. It costs one drawing a frame, which
     # is what a still picture cost anyway.
@@ -432,9 +433,10 @@ module Wolf3D
     # anything is even, which is how the drift is written and how the framework's own refusal
     # says to write it.
     def show(art, wide:, tall:, travel:, over:)
-      down = (DOWN - tall) / 2
-      @b.clear_screen colour(0) unless [wide, tall] == [ACROSS, DOWN]
-      return @b.blit(:"menu_#{art}", even((ACROSS - wide) / 2), down) unless travel.positive?
+      across = @view.layout.screen_w
+      down = (@view.layout.screen_h - tall) / 2
+      @b.clear_screen colour(0) unless [wide, tall] == [across, @view.layout.screen_h]
+      return @b.blit(:"menu_#{art}", even((across - wide) / 2), down) unless travel.positive?
 
       @pan = @waited / pan_step(travel, over)
       # Out and back: past the far end it walks home again.

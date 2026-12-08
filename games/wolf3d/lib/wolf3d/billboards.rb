@@ -90,6 +90,8 @@ module Wolf3D
                    pickups: nil, floors: nil, this_floor: nil,
                    rooms: nil, piece_room: nil, pictures: ViewPictures::Baked.new(build))
       @b = build
+      @screen = ScreenLayout.of(build) # Where the view is, which everything here stands in
+      @wall_scale = FirstPerson.wall_scale(@screen)
       @things = things
       @pictures = pictures
       @player = player
@@ -129,9 +131,9 @@ module Wolf3D
     # THE WORDS DEATH CAM, a thing as tall as the view standing in the middle of it, over everything
     # and in the place of the gun (DrawPlayerWeapon, wl_draw.cpp).
     def draw_death_cam_banner
-      @theight = FP::VIEW_H + 1
-      @cx = FP::ACROSS / 2
-      @ttop = 0
+      @theight = @screen.view_h + 1
+      @cx = @screen.view_w / 2
+      @ttop = @screen.view_y
       @shape = @banner
       @b.call :draw_standing_thing
     end
@@ -140,13 +142,16 @@ module Wolf3D
 
     FP = FirstPerson
 
+    # The screen's row the eye line is on, which a standing thing is centred on.
+    def eye_row = @screen.view_y + @screen.horizon
+
     def declare
       b = @b
       declare_scratch
       @pictures.declare_things(@things)
 
-      @depth = b.list :_seen_at, capacity: FP::COLUMNS
-      FP::COLUMNS.times { @depth << 0 }
+      @depth = b.list :_seen_at, capacity: @screen.strips
+      @screen.strips.times { @depth << 0 }
 
       # WHAT IS ON SCREEN THIS FRAME, and it is a queue rather than a record of the screen: the
       # picture each thing wears, where it lands across the screen, and how tall it stands. Kept
@@ -195,7 +200,7 @@ module Wolf3D
       # either way. What it displaces instead is :remember_standing_thing, which measurement
       # says costs less.
       b.func(:draw_standing_thing, fast: true) do
-        b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
+        b.inside @screen.view_x, @screen.view_y, @screen.view_w, @screen.view_h do
           read_shape
           draw_strips if band_visible
         end
@@ -356,10 +361,10 @@ module Wolf3D
       @sideways = @ry * @player.cos
       @sideways -= @rx * @player.sin
 
-      @scale = FP::WALL_SCALE / @fwd
+      @scale = @wall_scale / @fwd
       @theight = (@scale + 0.5).to_i
-      @cx = (@sideways * @scale).to_i + (FP::ACROSS / 2)
-      @ttop = FP::HORIZON - (@theight / 2)
+      @cx = (@sideways * @scale).to_i + (@screen.view_w / 2)
+      @ttop = eye_row - (@theight / 2)
     end
 
     # Where a picture starts and stops holding anything, both ways, and where its columns begin
@@ -383,7 +388,7 @@ module Wolf3D
     def band_visible
       @band_top = @ttop + ((@theight * @ptop) / FP::TEX)
       @band_bottom = @ttop + ((@theight * (@pbottom + 1)) / FP::TEX)
-      @band_top < 160 && @band_bottom > 0
+      @band_top < @screen.screen_h && @band_bottom > 0
     end
 
     # --- the scenery -----------------------------------------------------------------
@@ -540,7 +545,7 @@ module Wolf3D
 
     def calc_rotate(dir)
       @pose = @dir_angle[dir] - @player.angle
-      @pose -= (@cx - (FP::ACROSS / 2)) / FP::COLUMN_W
+      @pose -= (@cx - (@screen.view_w / 2)) / FP::COLUMN_W
       @pose += (FP::TURN / 2) + (FP::TURN / (Enemy::POSES * 2))
       @pose = @pose % FP::TURN
       @pose = @pose / (FP::TURN / Enemy::POSES)
@@ -614,7 +619,7 @@ module Wolf3D
         @theight = @seen_height[n]
         @cx = @seen_across[n]
         @shape = @seen_shape[n]
-        @ttop = FP::HORIZON - (@theight / 2)
+        @ttop = eye_row - (@theight / 2)
         @b.call :draw_standing_thing
       end
     end
@@ -633,9 +638,9 @@ module Wolf3D
     def covers_any_strips
       @lstrip = (@cx - (@theight / 2)) / FP::COLUMN_W
       @s0 = @lstrip
-      @s0.clamp! 0, FP::COLUMNS
+      @s0.clamp! 0, @screen.strips
       @s1 = @lstrip + (@theight / FP::COLUMN_W)
-      @s1.clamp! 0, FP::COLUMNS
+      @s1.clamp! 0, @screen.strips
       @s1 > @s0
     end
 
@@ -667,7 +672,7 @@ module Wolf3D
     # to, because whatever comes next is nearer and paints over.
     def draw_strip
       if @tcol >= @pfirst && @tcol <= @plast && @theight > @depth[@tstrip]
-        @b.draw_column_at :things, slice: @shape + @tcol, x: @tstrip * FP::COLUMN_W,
+        @b.draw_column_at :things, slice: @shape + @tcol, x: @screen.view_across(@tstrip * FP::COLUMN_W),
                                    top: @ttop, height: @theight, width: FP::COLUMN_W
       end
     end

@@ -45,9 +45,10 @@ module Wolf3D
     # Half the column a groove between two fields is drawn at (#declare_rule).
     game_variables :rule_half, saved: false
 
-    # How many rows along the bottom it takes. The original gives its bar a fifth of the screen
-    # and so does this.
-    HEIGHT = 32
+    # How many rows along the bottom it takes on the Advance. The original gives its bar a fifth of
+    # the screen and so does this. On a screen that holds the original's, it takes the original's
+    # forty (ScreenLayout).
+    HEIGHT = ScreenLayout::SMALL_BAR_H
 
     # COLOURS OUT OF THE GAME'S OWN 256 rather than invented, so the bar is painted from the same
     # box as everything else on screen. Grey ground, dimmer labels, white figures — and the two
@@ -135,11 +136,13 @@ module Wolf3D
     # same reason, so an even gap and an even first field keep every field after it even too.
     # That also settles the groove: in a gap of six it lands two columns clear of each side (see
     # #boundaries), which is the clearance the plate's own rules have.
-    def self.layout(art)
+    #
+    # +across+ is how wide the bar is, the screen's width.
+    def self.layout(art, across: ScreenLayout::ADVANCE.screen_w)
       wide = widths(art)
       between = FIELDS.length - 1
-      gap = even((FirstPerson::ACROSS - wide.values.sum - (2 * EDGE)) / between)
-      at = even((FirstPerson::ACROSS - wide.values.sum - (gap * between)) / 2)
+      gap = even((across - wide.values.sum - (2 * EDGE)) / between)
+      at = even((across - wide.values.sum - (gap * between)) / 2)
       FIELDS.to_h do |field|
         [field.name, at].tap { at += wide.fetch(field.name) + gap }
       end
@@ -178,8 +181,8 @@ module Wolf3D
     # and the figure are placed this way, so neither can lean out of its own box and across the
     # groove beside it — which the score's six numerals used to do, being centred under a word
     # ten columns narrower than they are.
-    def self.centred(field, wide, art)
-      layout(art).fetch(field.name) + even((widths(art).fetch(field.name) - wide) / 2)
+    def self.centred(field, wide, art, across: ScreenLayout::ADVANCE.screen_w)
+      layout(art, across: across).fetch(field.name) + even((widths(art).fetch(field.name) - wide) / 2)
     end
 
     # WHERE THE GROOVES GO: midway between the end of one field and the start of the next, which
@@ -187,8 +190,8 @@ module Wolf3D
     # well is. Rounded to an even column, because that is where a picture can be drawn — and that
     # rounding is why a gap of six is the smallest that works: in a gap of four the only even
     # columns are the two that touch a field.
-    def self.boundaries(art)
-      at = layout(art)
+    def self.boundaries(art, across: ScreenLayout::ADVANCE.screen_w)
+      at = layout(art, across: across)
       wide = widths(art)
       FIELDS.each_cons(2).map do |before, after|
         ends = at.fetch(before.name) + wide.fetch(before.name)
@@ -205,12 +208,15 @@ module Wolf3D
     def initialize(build:, top:, player:, lives:, weapon:, art: nil, source: Source::BAKED)
       @b = build
       @top = top
+      @screen = ScreenLayout.of(build)
+      @across = @screen.screen_w
+      @height = @screen.bar_h
       @pictures = art && source.bar_pictures(build, art: art)
       # What to put in each field, by name.
       @shows = { score: player.score, lives: lives, health: player.health, ammo: player.ammo,
                  keys: player.keys, weapon: weapon }
       @art = art
-      @at = self.class.layout(art)
+      @at = self.class.layout(art, across: @across)
       declare
     end
 
@@ -218,7 +224,7 @@ module Wolf3D
     def at(field) = @at.fetch(field.name)
 
     # ...and where something +wide+ columns across sits inside that field.
-    def centred(field, wide) = self.class.centred(field, wide, @art)
+    def centred(field, wide) = self.class.centred(field, wide, @art, across: @across)
 
     # PAINT IT WHEN IT CHANGED, AND NOT OTHERWISE. Health changes when you are shot, ammunition
     # when you fire, the score when you kill something; the lives and the gun in your hands
@@ -328,7 +334,7 @@ module Wolf3D
     end
 
     def paint
-      @b.fill_rect 0, @top, FirstPerson::ACROSS, HEIGHT, colour(ground_index)
+      @b.fill_rect 0, @top, @across, @height, colour(ground_index)
       draw_plate
       FIELDS.each do |field|
         draw_label(field)
@@ -371,9 +377,9 @@ module Wolf3D
 
       top = @art.top_edge
       bottom = @art.bottom_edge
-      top.each_with_index { |ink, i| @b.fill_rect 0, @top + i, FirstPerson::ACROSS, 1, colour(ink) }
+      top.each_with_index { |ink, i| @b.fill_rect 0, @top + i, @across, 1, colour(ink) }
       bottom.each_with_index do |ink, i|
-        @b.fill_rect 0, @top + HEIGHT - bottom.length + i, FirstPerson::ACROSS, 1, colour(ink)
+        @b.fill_rect 0, @top + @height - bottom.length + i, @across, 1, colour(ink)
       end
 
       boundaries.each do |x|
@@ -387,7 +393,7 @@ module Wolf3D
       end
     end
 
-    def boundaries = self.class.boundaries(@art)
+    def boundaries = self.class.boundaries(@art, across: @across)
 
     def colour(index) = Palette.game[index]
     def font = VBlank::Graphics::Fonts.get(FONT)
@@ -465,7 +471,7 @@ module Wolf3D
 
     # The part of the bar inside the plate's edge, which is what a groove runs down.
     def inside_top = @top + @art.top_edge.length
-    def inside_height = HEIGHT - @art.top_edge.length - @art.bottom_edge.length
+    def inside_height = @height - @art.top_edge.length - @art.bottom_edge.length
 
     # How wide a bite of the face the walk takes at a time, and therefore how many bites a face
     # is. It has to divide the face's width exactly.
@@ -507,7 +513,7 @@ module Wolf3D
       # reads them: a face is `@art.face_width / FACE_GROUP` groups.
       groups = @art.face_width / FACE_GROUP
       @looks = @face * LOOKS * groups
-      top = @top + ((HEIGHT - @art.face_height) / 2)
+      top = @top + ((@height - @art.face_height) / 2)
       groups.times { |g| draw_from_strip(:_bar_face, @looks + g, at(field) + (g * FACE_GROUP), top) }
     end
 
@@ -528,7 +534,7 @@ module Wolf3D
 
       groups = @art.weapon_width / WEAPON_GROUP
       @gun = @shows.fetch(:weapon) * groups
-      top = @top + ((HEIGHT - @art.weapon_height) / 2)
+      top = @top + ((@height - @art.weapon_height) / 2)
       groups.times do |g|
         draw_from_strip(:_bar_weapon, @gun + g, at(field) + (g * WEAPON_GROUP), top)
       end
@@ -541,7 +547,7 @@ module Wolf3D
       return draw_key_blocks(field) unless @art
 
       keys = @shows.fetch(:keys)
-      top = @top + ((HEIGHT - (METALS.length * @art.key_height)) / 2)
+      top = @top + ((@height - (METALS.length * @art.key_height)) / 2)
 
       METALS.each_key.with_index do |name, n|
         slot = BarArt::BLANK

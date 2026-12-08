@@ -92,8 +92,16 @@ module Wolf3D
     # something a corridor away and wrong for the one thing the player is looking straight at.
     # It costs nothing to do it properly: the pixels are the same either way, and only the
     # number of strips differs.
-    SCALE = FirstPerson::VIEW_H / SQUARE
-    LEFT = (FirstPerson::ACROSS - (SQUARE * SCALE)) / 2
+    #
+    # A strip is a whole number of pixels, so on a view whose height is not a whole number of the
+    # square's (152 rows on the original's screen) the square is drawn as wide as the whole number
+    # allows and as tall as the view.
+    def self.scale(screen) = screen.view_h / SQUARE
+    def self.left(screen) = screen.view_x + ((screen.view_w - (SQUARE * scale(screen))) / 2)
+
+    # ...and on the Advance's screen, which its tests read.
+    SCALE = scale(ScreenLayout::ADVANCE)
+    LEFT = left(ScreenLayout::ADVANCE)
 
     # +atlas+ is the pictures, or nil on a build with no copy of the game to read them from —
     # and then everything below still works and simply draws nothing. +sounds+ is the recorded
@@ -106,6 +114,9 @@ module Wolf3D
     def initialize(build:, player:, atlas: nil, sounds: nil, starting: STARTING,
                    lasting: LastingState.new(build:), pictures: ViewPictures::Baked.new(build))
       @b = build
+      @screen = ScreenLayout.of(build)
+      @gun_scale = self.class.scale(@screen)
+      @gun_left = self.class.left(@screen)
       @player = player
       @atlas = atlas
       @pictures = pictures
@@ -227,7 +238,7 @@ module Wolf3D
       # here. Nothing the gun draws can leave the view, but saying so costs nothing and the
       # alternative is a rule that only holds while nobody moves the numbers.
       b.func(:draw_gun) do
-        b.inside 0, 0, FP::ACROSS, FP::VIEW_H do
+        b.inside @screen.view_x, @screen.view_y, @screen.view_w, @screen.view_h do
           pick_picture
           draw_strips
         end
@@ -255,8 +266,8 @@ module Wolf3D
         # in the running: the framework ships where each COLUMN of a see-through picture holds
         # pixels and walks those stretches alone, so the empty sky above the gun costs the
         # column that has none nothing at all. See WeaponAtlas for what happens when it cannot.
-        b.draw_column_at :weapons, slice: @shape + @at, x: LEFT + (@at * SCALE),
-                                   top: 0, height: FP::VIEW_H, width: SCALE
+        b.draw_column_at :weapons, slice: @shape + @at, x: @gun_left + (@at * @gun_scale),
+                                   top: @screen.view_y, height: @screen.view_h, width: @gun_scale
       end
     end
 

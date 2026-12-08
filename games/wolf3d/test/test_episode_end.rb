@@ -123,6 +123,8 @@ class TestEpisodeEnd < Minitest::Test
 
   # The window the screen shows of that layout: the screen above the bar.
   WINDOW = [Wolf3D::FirstPerson::ACROSS, Wolf3D::FirstPerson::VIEW_H].freeze
+  # ...and on a screen of the original's 320 by 200, the 160 rows above its 40-row bar.
+  ORIGINAL_WINDOW = [320, 160].freeze
 
   # The original's layout, less the drift: at the top-left, where the drift starts, BJ and the rows
   # that fit are where the original puts them; at the bottom-right, where it goes, they are as far up
@@ -149,6 +151,19 @@ class TestEpisodeEnd < Minitest::Test
     assert_equal playing, won_screen.far_end.bar, "the bar at the drift's far end"
   end
 
+  # ON A SCREEN THAT HOLDS THE ORIGINAL'S, nothing drifts. The window is the original's whole 320 by
+  # 160 above the bar, and at the moment the Advance's window has drifted to its far corner, every
+  # picture is still where Victory puts it.
+  def test_a_screen_that_holds_the_original_shows_its_layout_whole_and_still
+    run = Reference.new.input_each_frame { |f| WonScene.keys(f) }
+    run.run(cartridge(:booted, size: [320, 200]), frames: WonScene::END_FRAME)
+    screen = window_pixels(run, ORIGINAL_WINDOW)
+
+    pictures_at([0, 0], ORIGINAL_WINDOW).each do |name, x, y|
+      assert_picture_at screen, name, x, y, "#{name} on 320 by 200", window: ORIGINAL_WINDOW
+    end
+  end
+
   # Over a whole cycle every row of the original is seen whole at some frame, BJ included.
   def test_every_row_of_the_original_is_seen_whole_in_one_cycle
     offsets = won_screen.offsets.uniq
@@ -167,16 +182,16 @@ class TestEpisodeEnd < Minitest::Test
 
   # Every first picture that falls at least partly inside the window at +offset+, at its place on
   # the screen.
-  def pictures_at((across, down))
+  def pictures_at((across, down), window = WINDOW)
     firsts = FIRST_PICTURES.map { |name, (x, y)| [name, x, y] } + [TREASURE]
     firsts.map { |name, x, y| [name, x - across, y - down] }.select do |name, x, y|
       wide, tall = art.size(name)
-      x + wide > 0 && y + tall > 0 && x < WINDOW[0] && y < WINDOW[1]
+      x + wide > 0 && y + tall > 0 && x < window[0] && y < window[1]
     end
   end
 
   # +name+'s pixels on +screen+ with its top-left at +x+, +y+, as far as the window shows it.
-  def assert_picture_at(screen, name, x, y, message)
+  def assert_picture_at(screen, name, x, y, message, window: WINDOW)
     picture = art.picture(name, Wolf3D::Palette.game)
     wide = picture[:width]
     wrong = []
@@ -184,9 +199,9 @@ class TestEpisodeEnd < Minitest::Test
       wide.times do |column|
         at_x = x + column
         at_y = y + row
-        next unless at_x.between?(0, WINDOW[0] - 1) && at_y.between?(0, WINDOW[1] - 1)
+        next unless at_x.between?(0, window[0] - 1) && at_y.between?(0, window[1] - 1)
 
-        wrong << [at_x, at_y] unless screen[(at_y * WINDOW[0]) + at_x] == picture[:data][(row * wide) + column]
+        wrong << [at_x, at_y] unless screen[(at_y * window[0]) + at_x] == picture[:data][(row * wide) + column]
       end
     end
     assert_empty wrong.first(4), "#{message}: #{wrong.length} pixels differ"
@@ -213,7 +228,9 @@ class TestEpisodeEnd < Minitest::Test
     end
   end
 
-  def window_pixels(run) = (0...WINDOW[1]).flat_map { |y| (0...WINDOW[0]).map { |x| run.screen.pixel(x, y) } }
+  def window_pixels(run, window = WINDOW)
+    (0...window[1]).flat_map { |y| (0...window[0]).map { |x| run.screen.pixel(x, y) } }
+  end
 
   def bar_pixels(run)
     (WINDOW[1]...Wolf3D::FirstPerson::DOWN).flat_map { |y| (0...WINDOW[0]).map { |x| run.screen.pixel(x, y) } }
@@ -235,10 +252,11 @@ class TestEpisodeEnd < Minitest::Test
 
   def fixture = @fixture ||= Release.new(set: "WL6", walls: (Wolf3D::Elevator::PULLED * 2) + 2)
 
-  def cartridge(way)
-    Ractor.current[:"episode_end_#{way}"] ||= begin
+  # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.
+  def cartridge(way, size: nil)
+    Ractor.current[:"episode_end_#{way}_#{size&.join('x')}"] ||= begin
       art = self.art
-      view_of(way_out_level, sound: 1, lettering: art) do |b, view, settings|
+      view_of(way_out_level, sound: 1, lettering: art, size: size) do |b, view, settings|
         menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, settings: settings,
                           starting_on: way == :booted ? Menus::WINNING : Menus::PLAYING)
         once = b.var :_test_once, 0

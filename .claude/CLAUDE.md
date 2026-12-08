@@ -164,6 +164,9 @@ The game has three layers, and they load in that order (see `games/wolf3d/lib/wo
   number in the map means.
 - `player.rb` — the player as one record of named variables, handed whole to every part of the
   game that touches them.
+- `screen_layout.rb` — where the view and the bar go on the screen the build is for: the
+  original's own places on a screen that holds 320 by 200, a fitted layout on the Advance's.
+  `play_border.rb` — the frame round a view smaller than the screen.
 - `first_person.rb` — the view down the corridor: the ray, the wall columns, the floor and
   ceiling. Most of a frame. `billboards.rb` — the things and enemies drawn into that view.
   `guard_mind.rb` — what a guard does about you. `thrown.rb` — what the bosses throw. `screen_flash.rb` — red and gold. `death_cam.rb` — how most episodes end. `big_lettering.rb` — the

@@ -35,8 +35,10 @@ module Wolf3D
     # leaves a letter's room for a space. The defines it lays the screen out by are RATIOX 6,
     # RATIOY 14, TIMEX 14 and TIMEY 8.
     #
-    # Nothing is squeezed: BJ and the words keep these places, and the window the player sees, the
-    # 240 by 128 above our bar, drifts over them (#step_drift).
+    # Nothing is squeezed: BJ and the words keep these places. On a screen that holds the original's
+    # (ScreenLayout#holds_original?) they are all shown at once and nothing moves. On a smaller one,
+    # the window the player sees, the 240 by 128 above the Advance's bar, drifts over them
+    # (#step_drift).
     BJ_X = 8                 # VWB_DrawPic (8, 4, L_BJWINSPIC)
     BJ_Y = 4
     YOU_WIN_X = 18 * 8       # Write (18, 2, STR_YOUWIN)
@@ -104,6 +106,9 @@ module Wolf3D
     # +source+ is where the build's articles come from (Source).
     def initialize(build:, art:, letters:, lettering:, records:, playthrough:, floors:, source: Source::BAKED)
       @b = build
+      @screen = ScreenLayout.of(build)
+      # A screen that holds the original's shows its layout whole, and has nothing to drift over.
+      @drifts = !@screen.holds_original?
       @letters = letters
       @lettering = lettering
       @records = records
@@ -122,6 +127,8 @@ module Wolf3D
     # outside the walk. The summary is painted again only on a frame the window moved, and a step
     # lasts long enough for that paint to reach both of the tear-free screen's pictures.
     def step_drift
+      return unless @drifts
+
       @drift_frame += 1
       @drift_frame = 0 if @drift_frame >= DRIFT_CYCLE_FRAMES
       step = @drift_frame / DRIFT_STEP_FRAMES
@@ -215,7 +222,7 @@ module Wolf3D
     # The original's layout less the drift, inside the screen above the bar, which is left as it is.
     # A picture the drift has moved partly off the window is cut at its edge.
     def paint_summary
-      @b.inside 0, 0, FirstPerson::ACROSS, FirstPerson::VIEW_H do
+      @b.inside 0, 0, @screen.screen_w, @screen.bar_top do
         @b.clear_screen colour
         @b.blit :menu_bj_wins, drift_x(BJ_X), drift_y(BJ_Y)
         @lettering.write YOU_WIN, drift_x(YOU_WIN_X), drift_y(YOU_WIN_Y)
@@ -230,8 +237,8 @@ module Wolf3D
 
     # Where a place in the original's layout is on the screen, the drift taken off. Across is worked
     # out from the pairs, so the framework can see the column is even.
-    def drift_x(x) = (@pan_pairs * -2) + x
-    def drift_y(y) = (-@pan_rows) + y
+    def drift_x(x) = @drifts ? (@pan_pairs * -2) + x : x
+    def drift_y(y) = @drifts ? (-@pan_rows) + y : y
 
     def draw_time
       @lettering.draw_figure @minutes, drift_x(MINUTES_X), drift_y(CLOCK_Y), digits: 2, zeros: true

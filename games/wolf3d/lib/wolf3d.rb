@@ -66,7 +66,10 @@ require_relative "wolf3d/wall_atlas"
 require_relative "wolf3d/thing_atlas"
 require_relative "wolf3d/bar_art"
 require_relative "wolf3d/menu_art"
+# Must load before the bar and the view, which are laid out by it.
+require_relative "wolf3d/screen_layout"
 VBlank.require_game_file "wolf3d/status_bar"
+VBlank.require_game_file "wolf3d/play_border"
 # ...and before every part of the game that declares state a saved game holds.
 VBlank.require_game_file "wolf3d/this_floor"
 # ...and the same numbers worked out by the game itself, for a whole build's data pack.

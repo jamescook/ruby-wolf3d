@@ -146,22 +146,33 @@ module Wolf3D
 
     TEX = WallAtlas::SIDE # a wall picture is this many columns across...
     PAIR = TEX * 2        # ...and each wall keeps two of them, lit then dark
-    ACROSS = 240          # pixels across the screen
-    DOWN = 160            # ...and down it
+
+    # ### The Advance's screen
+    #
+    # The view is laid out for the screen the build is for (ScreenLayout, read through #layout).
+    # These are the Advance's, which the parts of the game laid out for that screen alone still
+    # read, and which its tests read.
+    ACROSS = ScreenLayout::ADVANCE.screen_w   # Pixels across the screen
+    DOWN = ScreenLayout::ADVANCE.screen_h     # ...and down it
 
     # HOW MUCH OF THE SCREEN THE VIEW GETS. The status bar takes the rest, along the bottom, the
     # way the original arranges it — and the eye line sits in the middle of what is left, because
     # the middle of the VIEW is what a horizon is, not the middle of the screen.
-    VIEW_H = DOWN - StatusBar::HEIGHT
-    HORIZON = VIEW_H / 2
+    VIEW_H = ScreenLayout::ADVANCE.view_h
+    HORIZON = ScreenLayout::ADVANCE.horizon
 
     # HOW TALL A WALL ONE CELL AWAY STANDS, and it is not a free choice. It is the distance
     # from the eye to the screen measured in pixels, and that follows from how wide the view
     # is: a narrower view is a longer lens, and a longer lens makes everything bigger. Pick it
     # independently of SPREAD and the picture is stretched one way or the other — walls too
     # squat for the width of the view, or too tall for it.
-    HALF_VIEW = (COLUMNS - 1) * SPREAD / 2.0 # angle units from the middle of the view to its edge
-    WALL_SCALE = (ACROSS / 2) / Math.tan(HALF_VIEW * 2 * Math::PI / TURN)
+    #
+    # A wider view has more strips, each SPREAD apart, so its lens is wider too.
+    def self.half_view(layout) = (layout.strips - 1) * SPREAD / 2.0 # Angle units from the middle to the edge
+    def self.wall_scale(layout) = (layout.view_w / 2) / Math.tan(half_view(layout) * 2 * Math::PI / TURN)
+
+    HALF_VIEW = half_view(ScreenLayout::ADVANCE)
+    WALL_SCALE = wall_scale(ScreenLayout::ADVANCE)
 
     # How far a step goes in one pass, which is the original's BASEMOVE * MOVESCALE in one of its units.
     WALK = 0.0801
@@ -198,6 +209,8 @@ module Wolf3D
       @source = source
       here = @floors.first_floor
       @b = build
+      @layout = ScreenLayout.of(build)
+      @wall_scale = self.class.wall_scale(@layout)
       @atlas = atlas
       # HOW THE WORLD IS PACED: PACING, unless the builder asks for the other setting. The tests
       # of keeping time build both.
@@ -228,6 +241,9 @@ module Wolf3D
 
     # WHICH FLOORS THIS CARTRIDGE HOLDS, so a menu can offer the episodes they make up.
     attr_reader :floors
+
+    # Where the view and the bar go on this build's screen (ScreenLayout).
+    attr_reader :layout
 
     # ...and whether the copy has the floor held at +slot+, which a whole build learns from its data
     # pack as the game runs (FloorTables#holds_floor?).
@@ -604,6 +620,7 @@ module Wolf3D
     end
 
     def draw_world
+      @border&.draw
       @b.call :draw_view
       @bar.draw
     end
@@ -623,9 +640,12 @@ module Wolf3D
     # you. The menus read this too. See {Dying#state}.
     def dying = @dying&.state
 
-    # A SCREEN THAT IS NOT THE GAME HAS BEEN UP. The view repaints itself every pass, so the bar
-    # is the only thing here left to put back.
-    def painted_over = @bar.painted_over
+    # A SCREEN THAT IS NOT THE GAME HAS BEEN UP. The view repaints itself every pass, so the bar,
+    # and the frame round a view smaller than the screen, are what is left to put back.
+    def painted_over
+      @border&.painted_over
+      @bar.painted_over
+    end
 
     # The bar alone, under a screen that leaves it showing as the original's does: the screen that
     # says you won is drawn over the view only (wl_inter.cpp, Victory, clears 320 by 160).
@@ -857,7 +877,8 @@ module Wolf3D
       # stretched columns. Insisted on, because if only one thing gets the quick memory this
       # is the one to have there.
       @b.func(:cast_walls, fast: true) do
-        @b.inside 0, 0, ACROSS, VIEW_H do
+        l = @layout
+        @b.inside l.view_x, l.view_y, l.view_w, l.view_h do
           # THE CEILING AND THE FLOOR, PAINTED WHOLE AND THEN PAINTED OVER. Every wall column
           # below covers part of this, so much of these two fills never reaches the player.
           # Filling only what each strip leaves bare — the obvious saving — was written and
@@ -879,10 +900,10 @@ module Wolf3D
           # executing. That is also the ceiling on the whole idea — a cartridge built with these
           # two lines simply deleted is only that much faster — so there is nothing here worth a
           # second attempt.
-          @b.fill_rect 0, 0, ACROSS, HORIZON, CEILING
-          @b.fill_rect 0, HORIZON, ACROSS, VIEW_H - HORIZON, FLOOR_COLOR
+          @b.fill_rect l.view_x, l.view_y, l.view_w, l.horizon, CEILING
+          @b.fill_rect l.view_x, l.view_y + l.horizon, l.view_w, l.view_h - l.horizon, FLOOR_COLOR
           place_eye
-          @b.repeat(COLUMNS) { |col| cast(col) }
+          @b.repeat(l.strips) { |col| cast(col) }
         end
       end
 
@@ -922,7 +943,7 @@ module Wolf3D
       # The first ray points at the left edge of the view, half the fan round from where the
       # player is looking.
       @ang = @player.angle
-      @ang -= (COLUMNS - 1) * SPREAD / 2
+      @ang -= (@layout.strips - 1) * SPREAD / 2
     end
 
     # THE GUN GOES WHEN YOU DO, which is the original's own behaviour: dying puts the weapon
@@ -948,7 +969,8 @@ module Wolf3D
     def start_view = facing_angle(@level.start.facing)
 
     def declare_bar
-      @bar = StatusBar.new(build: @b, top: VIEW_H, art: @bar_art, player: @player,
+      @border = PlayBorder.new(build: @b) if @layout.framed?
+      @bar = StatusBar.new(build: @b, top: @layout.bar_top, art: @bar_art, player: @player,
                            lives: @lives.left, weapon: @weapons.in_hand, source: @source)
     end
 
@@ -1755,7 +1777,7 @@ module Wolf3D
 
       # Correct for the fan: a ray angled away from centre travels further to reach the same
       # flat wall, and without this a straight wall bows outward at the edges of the view.
-      @depth = @dist * @sin[(col * SPREAD) + QUARTER - ((COLUMNS - 1) * SPREAD / 2)]
+      @depth = @dist * @sin[(col * SPREAD) + QUARTER - ((@layout.strips - 1) * SPREAD / 2)]
 
       # ...AND NO NEARER THAN THIS, which is not about perspective. See NEAREST.
       @depth.clamp!(NEAREST, FAR)
@@ -1775,8 +1797,8 @@ module Wolf3D
       # ONE height, and dropping the fraction puts every strip whose height lands exactly on a
       # whole number at the mercy of the last bit — half of them fall to the pixel below and
       # the top edge of a flat wall wanders.
-      @colh = (WALL_SCALE / @depth + 0.5).to_i
-      @top = HORIZON
+      @colh = (@wall_scale / @depth + 0.5).to_i
+      @top = @layout.view_y + @layout.horizon
       @top -= @colh / 2
 
       draw_strip(col)
@@ -1932,7 +1954,7 @@ module Wolf3D
       depth = @standing&.depth
       if @hit == 1
         depth[col] = @colh if depth
-        b.draw_column_at :walls, slice: slice, x: col * COLUMN_W, top: @top, height: @colh,
+        b.draw_column_at :walls, slice: slice, x: @layout.view_across(col * COLUMN_W), top: @top, height: @colh,
                                  width: COLUMN_W
       elsif depth
         depth[col] = 0
