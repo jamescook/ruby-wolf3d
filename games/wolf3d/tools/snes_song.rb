@@ -20,7 +20,7 @@ writes = Wolf3D.adlib_music.writes(track)
 abort "This copy of the game holds no track #{track}." if writes.empty?
 
 converted = Wolf3D::Opl2Score.new(writes)
-seconds = writes.sum(&:last) / Wolf3D::Opl2Track::TICKS_PER_SECOND.to_f
+seconds = writes.sum(&:last) / Wolf3D::AdlibMusic::TICKS_PER_SECOND.to_f
 frames = (seconds * 60).ceil + 120
 
 recordings = converted.instruments.map { |instrument| Wolf3D::Opl2Score.recording_of(instrument) }
@@ -43,7 +43,7 @@ heard = VBlank::Diagnostics::SoundRecording.of(program, on: :cartridge, frames: 
 snes_wav = File.join(out, "snes_song_#{track}.wav")
 heard.write_wav(snes_wav)
 
-rate = Wolf3D::Opl2Track::CONSOLE_SAMPLE_RATE
+rate = Wolf3D::AdlibMusic::CONSOLE_SAMPLE_RATE
 advance = Wolf3D.adlib_music.recording(track, rate: rate).unpack("c*")
 advance_wav = File.join(out, "advance_song_#{track}.wav")
 VBlank::Diagnostics::SoundRecording.new(samples: advance.map { |sample| sample * 256 }, rate: rate,

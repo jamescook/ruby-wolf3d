@@ -2,7 +2,7 @@
 
 module Wolf3D
   # A TRACK READ AS NOTES, which is what a console that plays notes on short recorded instruments
-  # wants, where Opl2Track plays the same writes through the chip into one long recording.
+  # wants, where OPL2Track plays the same writes through the chip into one long recording.
   #
   # A track is a log of writes to the AdLib chip (AdlibMusic). Each of its nine channels plays one
   # note at a time, made of two operators, and the chip's data sheet says which writes are a note:
@@ -20,7 +20,7 @@ module Wolf3D
   # pitch with the key left down is the same note carrying on at another pitch, and a new carrier
   # level is the same note getting louder or quieter. Each is a Change on the note.
   class Opl2Score
-    # The modulator's operator cell for each channel; the carrier's is three past it (Opl2Track::CELLS).
+    # The modulator's operator cell for each channel; the carrier's is three past it (OPL2Track::CELLS).
     MODULATOR_CELLS = [0, 1, 2, 8, 9, 10, 16, 17, 18].freeze
     CARRIER_OFFSET = 3
     CHANNELS = MODULATOR_CELLS.length
@@ -65,7 +65,7 @@ module Wolf3D
 
     def self.volume_of(level) = (LOUDEST * (10.0**(-DECIBELS_PER_LEVEL * level / 20.0))).round
 
-    # EACH INSTRUMENT IS ONE HELD NOTE, played through the chip (Opl2Track) at RECORDED_PITCH on
+    # EACH INSTRUMENT IS ONE HELD NOTE, played through the chip (OPL2Track) at RECORDED_PITCH on
     # channel nought with its carrier at full. A note of a song plays that recording faster or slower
     # for its own pitch.
     #
@@ -74,7 +74,7 @@ module Wolf3D
     # attack and the fall to the level it holds at, and a held note reads round those waves for as
     # long as it lasts. A note that does not hold dies away by itself, so its recording runs out
     # instead, DYING_SECONDS long.
-    RECORDING_RATE = Opl2Track::CONSOLE_SAMPLE_RATE
+    RECORDING_RATE = AdlibMusic::CONSOLE_SAMPLE_RATE
     RECORDED_FNUM = 345
     RECORDED_BLOCK = 4
     RECORDED_KEY = :C4
@@ -86,10 +86,10 @@ module Wolf3D
     # A let-go note fades over this long rather than stopping, which would click.
     RELEASE_SECONDS = 0.05
 
-    # 700 ticks a second, as the original plays the log (Opl2Track::TICKS_PER_SECOND), at a song's
+    # 700 ticks a second, as the original plays the log (AdlibMusic::TICKS_PER_SECOND), at a song's
     # 24 ticks to a beat.
     TICKS_PER_BEAT = 24
-    TEMPO = Opl2Track::TICKS_PER_SECOND * 60 / TICKS_PER_BEAT
+    TEMPO = AdlibMusic::TICKS_PER_SECOND * 60 / TICKS_PER_BEAT
 
     # One instrument's recording: signed samples, the rate a song's note reads them at to sound
     # RECORDED_KEY, and the sample a held note reads round from (nil for one that dies away).
@@ -120,8 +120,10 @@ module Wolf3D
     def self.recording_of(instrument)
       holds = instrument.registers[1].anybits?(HOLDS_BIT)
       seconds = holds ? HOLD_FROM_SECONDS + 0.1 : DYING_SECONDS
-      writes = held_note_writes(instrument, (seconds * Opl2Track::TICKS_PER_SECOND).ceil)
-      samples = Opl2Track.render(writes, rate: RECORDING_RATE, loudest: Opl2Track.loudest(writes))
+      ticks_per_second = AdlibMusic::TICKS_PER_SECOND
+      writes = held_note_writes(instrument, (seconds * ticks_per_second).ceil)
+      samples = OPL2Track.render(writes, rate: RECORDING_RATE, ticks_per_second: ticks_per_second,
+                                         loudest: OPL2Track.loudest(writes, ticks_per_second: ticks_per_second))
       recorded_hz = hertz(RECORDED_FNUM, RECORDED_BLOCK)
       rate = (RECORDING_RATE * C4_HZ / recorded_hz).round
       return Recording.new(pcm: samples, rate: rate, holds_from: nil) unless holds
