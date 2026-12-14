@@ -38,6 +38,8 @@ module Wolf3D
     def initialize(level)
       @level = level
       @levers = level.each_cell.filter_map { |x, y| Lever.new(x: x, y: y) if switch?(x, y) }
+      # Read once while building: a floor's questions about its lifts are asked as the game plays too.
+      @secret_cars = find_secret_cars
     end
 
     def count = @levers.length
@@ -53,11 +55,7 @@ module Wolf3D
     # The cells a player can stand on that send them to the secret floor rather than the next
     # one. A floor has one of these or none; the game compares where the player is standing
     # against it at the moment the lever goes down, which is exactly what the original does.
-    def secret_cars
-      @secret_cars ||= @level.each_cell
-                             .select { |x, y| @level.wall_code(x, y) == SECRET_CAR }
-                             .map { |x, y| (y * @level.width) + x }
-    end
+    def secret_cars = @secret_cars
 
     # The two pictures of a pulled lever, which no map asks for and every floor with a lift
     # needs. Lit face first, the way a wall's pair is always kept.
@@ -70,5 +68,11 @@ module Wolf3D
     private
 
     def switch?(x, y) = @level.wall_code(x, y) == SWITCH
+
+    def find_secret_cars
+      @level.each_cell
+            .select { |x, y| @level.wall_code(x, y) == SECRET_CAR }
+            .map { |x, y| (y * @level.width) + x }
+    end
   end
 end

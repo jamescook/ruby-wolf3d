@@ -838,7 +838,7 @@ class TestMenus < Minitest::Test
     def with_music(floors:, starting_on:, name:)
       Ractor.current[:"menus_music_#{name}"] ||= begin
         menu_art = art
-        cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art) do |b, view, settings|
+        cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art, saved: false) do |b, view, settings|
           music = Music.new(build: b, recordings: Wolf3D::Recordings::Baked.new(b, music: EveryTrack.new), floors: floors, settings: settings)
           menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
                                     settings: settings, starting_on: starting_on, music: music)
@@ -853,7 +853,7 @@ class TestMenus < Minitest::Test
         floors = Floors.new([floor_of(arena(guards: [[11, 8, :west]]), index: 0)])
         menu_art = art
         cartridge_of(floors, sound: Music::EFFECTS_AND_MUSIC, lettering: menu_art,
-                             sounds_from: { vswap: Clips.new }) do |b, view, settings|
+                             sounds_from: { vswap: Clips.new }, saved: false) do |b, view, settings|
           music = Music.new(build: b, recordings: Wolf3D::Recordings::Baked.new(b, music: EveryTrack.new), floors: floors,
                             settings: settings)
           menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
@@ -878,7 +878,7 @@ class TestMenus < Minitest::Test
     # +size+ is a screen of another size than the Advance's, as Field#cartridge_of takes it.
     def cartridge(episodes: 1, floors: floors_for(episodes), starting_on: Menus::NOTICE, size: nil)
       menu_art = art
-      cartridge_of(floors, sound: 1, lettering: menu_art, size: size) do |b, view, settings|
+      cartridge_of(floors, sound: 1, lettering: menu_art, size: size, saved: false) do |b, view, settings|
         menus = Wolf3D::Menus.new(build: b, view: view, art: menu_art, palette: Wolf3D::Palette.game,
                                   settings: settings, starting_on: starting_on)
         b.game_loop { menus.update }

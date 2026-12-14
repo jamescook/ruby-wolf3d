@@ -33,8 +33,9 @@ module Wolf3DTest
         settling = var :settling, 0
 
         dying = Wolf3D::Dying.new(build: self, player: player, sines: sin, lasting: lasting)
-        game = saving && save_data(:game, copies: 1)
-        lasting.keep_in(game) if game
+        record = save_data(:game, copies: 1)
+        lasting.keep_in(record)
+        game = saving && record
 
         once_a_frame { dying.turn }
         game_loop do

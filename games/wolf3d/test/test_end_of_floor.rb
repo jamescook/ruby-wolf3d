@@ -48,12 +48,15 @@ class TestEndOfFloor < Minitest::Test
     VBlank.game("TALLY", consoles: %i[gba]) do
       screen :bitmap, tear_free: true, size: size
       lettering = Wolf3D::BigLettering.new(build: self, art: art, printed: Tally::PRINTED, figures: true)
-      player = Wolf3D::Player.declare(build: self, x: 8.5, y: 8.5, angle: 0)
+      lasting = Wolf3D::LastingState.new(build: self)
+      player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
       playthrough = Wolf3D::Playthrough.new(build: self, floors: floors, player: player,
-                                            world: World.new(self))
-      scoring = Wolf3D::Scoring.new(build: self, player: player, lives: Wolf3D::Lives.new(build: self, playthrough: playthrough),
-                                    lasting: Wolf3D::LastingState.new(build: self))
-      records = Wolf3D::FloorRecords.new(build: self, lasting: Wolf3D::LastingState.new(build: self))
+                                            world: World.new(self), lasting: lasting)
+      scoring = Wolf3D::Scoring.new(build: self, player: player,
+                                    lives: Wolf3D::Lives.new(build: self, playthrough: playthrough, lasting: lasting),
+                                    lasting: lasting)
+      records = Wolf3D::FloorRecords.new(build: self, lasting: lasting)
+      lasting.keep_in(save_data(:game, copies: 1))
       view = Wolf3DTest::FloorTotalsView.new(build: self, kill: kill_total, secret: secret_total,
                                              treasure: treasure_total)
       tally = Tally.new(build: self, player: player, scoring: scoring, view: view, floors: floors,

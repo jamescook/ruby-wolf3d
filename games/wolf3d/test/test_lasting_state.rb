@@ -108,7 +108,7 @@ class TestLastingState < Minitest::Test
   # A NAME STARTING WITH AN UNDERSCORE is working room, or a thing worked out from the rest, and
   # this game never saves either. Declared lasting, one of the two is wrong.
   def test_an_underscore_name_is_refused
-    error = refused { |lasting, build| lasting.keep build.var(:_ray_x, 0) }
+    error = refused { |lasting| lasting.list :_ray_x, capacity: 1 }
 
     assert_match(/_ray_x/, error.message)
   end
@@ -116,9 +116,9 @@ class TestLastingState < Minitest::Test
   # TWO THINGS OF ONE NAME are one thing to the framework, which would quietly put the second's
   # starting value over the first's.
   def test_a_name_declared_twice_is_refused
-    error = refused do |lasting, build|
-      lasting.keep build.var(:keys, 0)
-      lasting.keep build.var(:keys, 0)
+    error = refused do |lasting|
+      lasting.list :keys, capacity: 1
+      lasting.list :keys, capacity: 1
     end
 
     assert_match(/keys/, error.message)
@@ -131,7 +131,7 @@ class TestLastingState < Minitest::Test
       lasting.keep_in(build.save_data(:two, copies: 1))
     end
 
-    assert_match(/one save record/, error.message)
+    assert_match(/already/, error.message)
   end
 
   private
@@ -233,7 +233,7 @@ class TestLastingState < Minitest::Test
   # handed to a save record, and test buttons to start a new game on the second floor, to save
   # and to load.
   def saving_cartridge
-    @saving_cartridge ||= cartridge_of(two_floors) do |b, view|
+    @saving_cartridge ||= cartridge_of(two_floors, saved: false) do |b, view|
       game = b.save_data :game, copies: 1
       view.lasting.keep_in(game)
       b.game_loop do
@@ -269,7 +269,7 @@ class TestLastingState < Minitest::Test
   # its LastingState holds and the framework's check that nothing else is left out by accident.
   def whole_game
     art = Wolf3D::MenuArt.of(fixture.pictures)
-    cartridge_of(two_floors, sound: 1) do |b, view, settings|
+    cartridge_of(two_floors, sound: 1, saved: false) do |b, view, settings|
       menus = Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
                                 settings: settings)
       b.game_loop { menus.update }

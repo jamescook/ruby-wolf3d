@@ -58,7 +58,7 @@ module Wolf3DTest
         # screen of another size is written in it too, so its words can be read picture by picture, and
         # its bar is the plate.
         bar = size && Wolf3D::BarArt.of(pictures)
-        view_of(level, toughness: 1, lettering: art || nil, bar_art: bar || nil, size: size) do |b, view, _|
+        view_of(level, toughness: 1, lettering: art || nil, bar_art: bar || nil, size: size, saved: !menus) do |b, view, _|
           menus_on = menus && Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
                                               settings: Wolf3D::Settings.new(sound: 1),
                                               starting_on: Wolf3D::Menus::PLAYING)

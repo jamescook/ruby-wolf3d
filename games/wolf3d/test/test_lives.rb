@@ -36,13 +36,15 @@ class TestLives < Minitest::Test
     VBlank.game("LIVES", consoles: %i[gba]) do
       screen :bitmap, tear_free: true, size: size
       sin = table :sin, (0...FP::TURN).map { |a| Math.sin(a * 2 * Math::PI / FP::TURN) }
-      player = Wolf3D::Player.declare(build: self, x: 8.5, y: 8.5, angle: 0)
+      lasting = Wolf3D::LastingState.new(build: self)
+      player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
       killer = Struct.new(:x, :y).new(var(:kx, 8.5), var(:ky, 4.5))
 
-      dying = Dying.new(build: self, player: player, sines: sin)
+      dying = Dying.new(build: self, player: player, sines: sin, lasting: lasting)
       world = CountingWorld.new(build: self, dying: dying)
-      play = Wolf3D::Playthrough.new(build: self, floors: floors, player: player, world: world)
-      lives = Lives.new(build: self, playthrough: play, dying: dying)
+      play = Wolf3D::Playthrough.new(build: self, floors: floors, player: player, world: world, lasting: lasting)
+      lives = Lives.new(build: self, playthrough: play, dying: dying, lasting: lasting)
+      lasting.keep_in(save_data(:game, copies: 1))
       world.lives = lives
 
       game_loop do

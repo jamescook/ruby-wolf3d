@@ -39,6 +39,8 @@ module Wolf3D
       @b = build
       @lives = lives
       @lasting = lasting
+      # Read once while building: the font is a table of numbers, and asking for it by name as the game plays is not something the console can do.
+      @font = VBlank::Graphics::Fonts.get(FONT)
       declare
     end
 
@@ -98,7 +100,7 @@ module Wolf3D
     def centred_x(words) = layout.view_x + ((layout.view_w - font.text_width(words)) / 2)
     def eye_row = layout.view_y + layout.horizon
     def layout = ScreenLayout.of(@b)
-    def font = VBlank::Graphics::Fonts.get(FONT)
+    def font = @font
     def colour = Palette.game[INK]
   end
 end

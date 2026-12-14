@@ -12,12 +12,12 @@ module Wolf3D
   class HighScores
     # A finished game finding its row (CheckHighScore): the floor and episode it ended on, the row
     # it earned, and the row being compared or moved down.
-    game_variables :earned_floor, :earned_episode, :new_row, :row, saved: false
+    game_variables :earned_floor, :earned_episode, :row, new_row: :high_scores_new_row, saved: false
     # Picking a name on the pad: which letter of the name, which letter of ALPHABET it holds, and
     # how many passes a held button waits before it moves again.
     game_variables :column, :letter, :wait, saved: false
     # Where a row's name begins in the one list of letters, and the figure #draw_digits draws.
-    game_variables :spot, :number, saved: false
+    game_variables :spot, number: :high_scores_number, saved: false
 
     ROWS = 7
 
@@ -109,7 +109,10 @@ module Wolf3D
         NAME_ROOM.times { |n| @names << (STARTING_NAMES[row][n] || " ").ord }
       end
       @record = b.save_data :high_scores, copies: 1, fast: false
-      [@scores, @levels, @episodes, @names, @settings.sound].each { |kept| @record.keep kept }
+      @record.keep @scores, @levels, @episodes, @names
+      # Written out on its own line, because the compiler finds a kept number's place from the
+      # line that says `keep`.
+      @record.keep @settings.sound
       @record[0].load
 
       @earned_floor = 0

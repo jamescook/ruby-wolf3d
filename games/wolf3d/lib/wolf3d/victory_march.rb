@@ -11,11 +11,11 @@ module Wolf3D
   # which are the jump.
   class VictoryMarch
     # Whether the march is running.
-    game_variables :running, saved: false
+    game_variables running: :victory_march_running, saved: false
     # BJ himself (wl_act2.cpp, T_BJRun): where he stands, how far to the middle of the next cell
     # (ob->distance), how many cells he has left to run (ob->temp1), which row of POSES he is in and
     # how long it has left, and the picture that row draws.
-    game_variables :x, :y, :togo, :cells, :pose, :ticks, :picture, saved: false
+    game_variables :togo, :cells, :pose, :ticks, :picture, x: :victory_march_x, y: :victory_march_y, saved: false
     # How far the camera backs away before it stops (VictorySpin).
     game_variables :camera_stop, saved: false
 

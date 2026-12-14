@@ -118,6 +118,9 @@ module Wolf3D
       def initialize(build, pack)
         @b = build
         @pack = pack
+        # How long each recording is, read as the game plays, so declared here above the game loop.
+        @sound_lengths = @b.table(:sound_length, @pack[:sound_length])
+        @song_lengths = @b.table(:music_length, @pack[:music_length])
       end
 
       # Every chunk of +chunks+ has a room in the pack.
@@ -204,8 +207,8 @@ module Wolf3D
       end
 
 
-      def sound_lengths = @sound_lengths ||= @b.table(:sound_length, @pack[:sound_length])
-      def song_lengths = @song_lengths ||= @b.table(:music_length, @pack[:music_length])
+      def sound_lengths = @sound_lengths
+      def song_lengths = @song_lengths
     end
   end
 end

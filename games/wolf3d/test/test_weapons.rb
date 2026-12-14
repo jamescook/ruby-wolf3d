@@ -91,8 +91,10 @@ class TestWeapons < Minitest::Test
   def test_a_gun_fires_with_a_player_and_no_view
     program = VBlank.game("GUN", consoles: %i[gba]) do
       screen :bitmap
-      player = Wolf3D::Player.declare(build: self, x: 8.5, y: 8.5, angle: 0)
-      weapons = Weapons.new(build: self, player: player)
+      lasting = Wolf3D::LastingState.new(build: self)
+      player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
+      weapons = Weapons.new(build: self, player: player, lasting: lasting)
+      lasting.keep_in(save_data(:game, copies: 1))
       game_loop { weapons.update }
     end.program
     run = Reference.new.input_each_frame { |f| f == 2 ? [:b] : [] }

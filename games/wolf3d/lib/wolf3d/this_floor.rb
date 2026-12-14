@@ -24,8 +24,11 @@ module Wolf3D
     # Where this floor's slice of each table starts, and how many it has of the doors, the walls
     # that slide and the pieces; and the cell of its secret lift. #go_to writes them as a floor
     # starts, and a load works them out again from which floor it is, so a save keeps none.
-    game_variables :map_base, :door_first, :push_first, :piece_first, :door_count, :pushwall_count,
-                   :piece_count, :secret_car, saved: false
+    # Named out loud (`this_floor_...`) because the tests read them by name.
+    game_variables map_base: :this_floor_map_base, door_first: :this_floor_door_first,
+                   push_first: :this_floor_push_first, piece_first: :this_floor_piece_first,
+                   door_count: :this_floor_door_count, pushwall_count: :this_floor_pushwall_count,
+                   piece_count: :this_floor_piece_count, secret_car: :this_floor_secret_car, saved: false
 
     # Where the map table stops naming walls and starts naming the things that are more than a
     # wall. Each is above every picture a level could hold, so none of them can be confused.

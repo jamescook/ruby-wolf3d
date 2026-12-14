@@ -22,7 +22,8 @@ module Wolf3D
     # Where it has got to, which the menus and the world read: the stage, whether the world stands
     # still for it, whether the words are up, the passes left in this hold, and the pass count the
     # banner flashes by.
-    game_variables :stage, :holding, :showing_words, :count, :blink, saved: false
+    game_variables stage: :death_cam_stage, holding: :death_cam_holding, showing_words: :death_cam_showing_words,
+                   count: :death_cam_count, blink: :death_cam_blink, saved: false
     # The boss who fell: his slot in the pool and where he lies.
     game_variables :boss, :boss_x, :boss_y, saved: false
     # #face_killer_from_spot and #place_camera_in_front (A_StartDeathCam's dx, dy, fangle and

@@ -87,6 +87,8 @@ module Wolf3D
       @holding = holding
       @start_moved = start_moved
       @unread = unread
+      # Read once while building: which kinds of enemy a floor holds is asked as the game plays too.
+      @kinds = holding.whole? ? Enemy::ALL.map(&:name) : floors.flat_map { |floor| floor.guards&.kinds || [] }.uniq
       return if unread
 
       refuse_mixed_sizes!
@@ -172,11 +174,7 @@ module Wolf3D
 
     # THE KINDS OF ENEMY THESE FLOORS CAN MEET, by name: those standing on any of them, or every kind
     # the game knows in a whole build.
-    def kinds
-      return Enemy::ALL.map(&:name) if @holding.whole?
-
-      @floors.flat_map { |floor| floor.guards&.kinds || [] }.uniq
-    end
+    attr_reader :kinds
 
     private
 

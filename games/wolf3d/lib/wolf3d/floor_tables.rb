@@ -167,6 +167,10 @@ module Wolf3D
         @b = build
         @floors = floors
         @pack = pack
+        # The two tables #holds_floor? reads while the game plays are declared here, above the game
+        # loop: a table made as the game runs has no place the build can name.
+        @floor_count = @b.table(:floor_count, @pack[:floor_count])
+        @floor_index = @b.table(:floor_index, @floors.map(&:index), width: :byte)
       end
 
       # Where the +n+th floor the build holds starts in a table laid out like the map: at its own
@@ -216,7 +220,7 @@ module Wolf3D
       # Whether the copy holds the floor the build holds at +slot+ (a number, or a variable as the
       # game runs): a test on the pack's floor count, since a whole build holds sixty floors and the
       # shareware has ten.
-      def holds_floor?(slot) = slot_table(:floor_count)[0] > declare_floor_index[slot]
+      def holds_floor?(slot) = @floor_count[0] > @floor_index[slot]
 
       # Never known before the copy is read.
       def none?(_kind) = false
@@ -293,13 +297,40 @@ module Wolf3D
 
       def moved_start?(what, n) = n.zero? && @floors.start_moved? && STARTS.include?(what)
 
-      # Each slot's table, declared the first time anything asks for it.
-      def slot_table(slot) = (@declared ||= {})[slot] ||= @b.table(slot, @pack[slot])
+      # Each slot's table, declared the first time anything asks for it. Each is kept in an instance
+      # variable of its own, because a table the game reads as it plays must be reached by a name the
+      # build can find, and a table held in a Hash has none.
+      def slot_table(slot)
+        case slot
+        when :floor_count then @floor_count
+        when :kill_total then @kill_total_table ||= declare_slot(:kill_total)
+        when :door_count then @door_count_table ||= declare_slot(:door_count)
+        when :pushwall_count then @pushwall_count_table ||= declare_slot(:pushwall_count)
+        when :piece_count then @piece_count_table ||= declare_slot(:piece_count)
+        when :guard_count then @guard_count_table ||= declare_slot(:guard_count)
+        when :secret_car then @secret_car_table ||= declare_slot(:secret_car)
+        when :treasure_total then @treasure_total_table ||= declare_slot(:treasure_total)
+        when :start_x then @start_x_table ||= declare_slot(:start_x)
+        when :start_y then @start_y_table ||= declare_slot(:start_y)
+        when :start_quarter_turns then @start_quarter_turns_table ||= declare_slot(:start_quarter_turns)
+        when :push_room_a then @push_room_a_table ||= declare_slot(:push_room_a)
+        when :push_room_b then @push_room_b_table ||= declare_slot(:push_room_b)
+        when :world then @world_table ||= declare_slot(:world)
+        when :blocked then @blocked_table ||= declare_slot(:blocked)
+        when :lying_at then @lying_at_table ||= declare_slot(:lying_at)
+        when :piece_kind then @piece_kind_table ||= declare_slot(:piece_kind)
+        when :guard_kind then @guard_kind_table ||= declare_slot(:guard_kind)
+        when :guard_patrolling then @guard_patrolling_table ||= declare_slot(:guard_patrolling)
+        when :guard_arrow then @guard_arrow_table ||= declare_slot(:guard_arrow)
+        when :room_of then @room_of_table ||= declare_slot(:room_of)
+        else raise ArgumentError, "The pack holds no table for #{slot}."
+        end
+      end
+
+      def declare_slot(slot) = @b.table(slot, @pack[slot])
 
       # Each floor's number in the copy, by its place in the build.
-      def declare_floor_index
-        (@declared ||= {})[:_floor_index] ||= @b.table(:floor_index, @floors.map(&:index), width: :byte)
-      end
+      def declare_floor_index = @floor_index
     end
   end
 end

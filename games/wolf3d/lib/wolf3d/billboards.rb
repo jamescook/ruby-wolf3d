@@ -35,7 +35,7 @@ module Wolf3D
     game_variables :lstrip, :s0, :s1, :shows, saved: false
     # The queue, furthest first (#add_to_queue, #draw_queue): how many are in it, and
     # the slot being moved along.
-    game_variables :seen, :at, saved: false
+    game_variables :at, seen: :billboards_seen, saved: false
     # Drawing one thing (#read_shape, #band_visible, #draw_strips, #draw_strip):
     # the picture's first and last columns and rows that hold anything, the rows of the screen
     # those come to, and the walk across the picture strip by strip.

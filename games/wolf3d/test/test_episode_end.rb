@@ -261,9 +261,13 @@ class TestEpisodeEnd < Minitest::Test
   def cartridge(way)
     Ractor.current[:"episode_end_#{way}"] ||= begin
       art = self.art
-      view_of(way_out_level, sound: 1, lettering: art) do |b, view, settings|
+      view_of(way_out_level, sound: 1, lettering: art, saved: false) do |b, view, settings|
         menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, settings: settings,
                           starting_on: way == :booted ? Menus::WINNING : Menus::PLAYING)
+        b.func(:test_filled_records) do
+          view.records.record(0, kill: 80, secret: 40, treasure: 16)
+          view.records.seconds[0] = 65
+        end
         once = b.var :_test_once, 0
         b.game_loop do
           if once == 0
@@ -276,10 +280,6 @@ class TestEpisodeEnd < Minitest::Test
             end
           end
           menus.update
-        end
-        b.func(:test_filled_records) do
-          view.records.record(0, kill: 80, secret: 40, treasure: 16)
-          view.records.seconds[0] = 65
         end
       end
     end

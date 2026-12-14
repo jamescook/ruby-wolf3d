@@ -125,7 +125,7 @@ module Wolf3DTest
 
       def menus_over(floors, screen)
         art = menu_art
-        cartridge_of(floors, sound: 1, lettering: art, bar_art: bar_art, size: SIZE) do |b, view, settings|
+        cartridge_of(floors, sound: 1, lettering: art, bar_art: bar_art, size: SIZE, saved: false) do |b, view, settings|
           menus = Wolf3D::Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game,
                                     settings: settings, starting_on: screen)
           b.game_loop { menus.update }

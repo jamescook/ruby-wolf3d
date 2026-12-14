@@ -6,14 +6,16 @@ module Wolf3D
   class EpisodeEnd
     # The summary (wl_inter.cpp, Victory): the three ratios averaged over the episode's floors, and
     # the time they took.
-    game_variables :kill, :secret, :treasure, :minutes, :seconds, saved: false
+    game_variables kill: :episode_end_kill, secret: :episode_end_secret, treasure: :episode_end_treasure,
+                   minutes: :episode_end_minutes, seconds: :episode_end_seconds, saved: false
     # The article: the page showing, and the first page past this episode's last.
-    game_variables :page, :last_page, saved: false
+    game_variables page: :episode_end_page, last_page: :episode_end_last_page, saved: false
     # #paint_page: where the page's letters begin in the table, and the letter being drawn.
-    game_variables :base, :code, saved: false
+    game_variables base: :episode_end_base, code: :episode_end_code, saved: false
     # #step_drift: frames into the drift's cycle, and how far the window has gone across the layout,
     # in pairs of pixels, and down it, in rows.
-    game_variables :drift_frame, :pan_pairs, :pan_rows, saved: false
+    game_variables drift_frame: :episode_end_drift_frame, pan_pairs: :episode_end_pan_pairs,
+                   pan_rows: :episode_end_pan_rows, saved: false
 
     YOU_WIN = "YOU WIN!"
     TOTAL_TIME = "TOTAL TIME"

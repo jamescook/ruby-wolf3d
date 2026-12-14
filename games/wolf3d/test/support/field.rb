@@ -131,7 +131,7 @@ module Wolf3DTest
     # +size+ is a screen of another size, as [width, height]. A console keeps its own screen, so the
     # game is then built for a computer, which gives it the size asked for (VBlank's
     # `screen :bitmap, size:`).
-    def cartridge_of(floors, drawing: true, sound: nil, sounds_from: nil, size: nil, **options, &loop_body)
+    def cartridge_of(floors, drawing: true, sound: nil, sounds_from: nil, size: nil, saved: true, **options, &loop_body)
       atlas, things = atlases_of(floors)
       VBlank.game("VIEW", consoles: %i[gba]) do
         screen :bitmap, tear_free: true, size: size
@@ -139,6 +139,9 @@ module Wolf3DTest
         recordings = sounds_from && Wolf3D::Recordings::Baked.new(self, **sounds_from)
         view = Wolf3D::FirstPerson.new(build: self, floors: floors, atlas: atlas, things: things,
                                        settings: settings, recordings: recordings, **options)
+        # A cartridge that keeps anything must hand it to a save record, as the whole game does
+        # through its menus. A test with menus (or its own record) says `saved: false`.
+        view.lasting.keep_in(save_data(:game, copies: 1)) if saved
         if loop_body
           # With `instance_exec`, because that is what reads a test's block as a game's is read.
           instance_exec(self, view, settings, &loop_body)

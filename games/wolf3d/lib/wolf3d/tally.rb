@@ -39,10 +39,11 @@ module Wolf3D
   class Tally
     # Whether the screen is up, which figure is counting, and how many frames a row that has just
     # arrived still holds.
-    game_variables :showing, :stage, :row_pause, saved: false
+    # `showing` is named for the tests, which read whether the screen is up.
+    game_variables :stage, :row_pause, showing: :tally_showing, saved: false
     # What the floor earned, worked out as the screen goes up (LevelCompleted's bonus, timeleft and
     # the three ratios), and the time it took.
-    game_variables :bonus, :time_left, :minutes, :seconds, :ratios, saved: false
+    game_variables :bonus, :minutes, :seconds, time_left: :tally_time_left, ratios: :tally_ratios, saved: false
     # How far each climbing figure has got (#count_par, #count_ratio).
     game_variables :shown_bonus, :shown_time_left, :shown, saved: false
 

@@ -165,7 +165,7 @@ class TestSavedGames < Minitest::Test
     Ractor.current[:"saved_games_#{from}"] ||= begin
       art = Wolf3D::MenuArt.of(fixture.pictures)
       screen = { playing: Menus::PLAYING, notice: Menus::NOTICE, load: Menus::LOADING }.fetch(from)
-      view_of(arena(side: 24, player: [3, ROW], guards: [[20, ROW, :north]]), sound: 1) do |b, view, settings|
+      view_of(arena(side: 24, player: [3, ROW], guards: [[20, ROW, :north]]), sound: 1, saved: false) do |b, view, settings|
         menus = Menus.new(build: b, view: view, art: art, palette: Wolf3D::Palette.game, settings: settings,
                           starting_on: screen)
         b.game_loop { menus.update }

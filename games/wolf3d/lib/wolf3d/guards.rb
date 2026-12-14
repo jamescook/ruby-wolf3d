@@ -138,6 +138,8 @@ module Wolf3D
     def initialize(level)
       @level = level
       @guards = with_hitler_inside(level.each_cell.filter_map { |x, y| guard_at(x, y) })
+      # Read once while building: which kinds stand on a floor is asked as the game plays too.
+      @kinds = Enemy::ALL.select { |kind| @guards.any? { |g| g.kind == kind.name } }.map(&:name)
     end
 
     # ...and the ones a game set THIS way really has.
@@ -181,7 +183,7 @@ module Wolf3D
     # WHICH KINDS THIS FLOOR HOLDS, in the order a state table lays them out. What reads it is
     # the cartridge, which ships the pictures and the behaviour of the kinds it can meet and
     # nothing else — a floor of nothing but mutants pays for no dogs.
-    def kinds = Enemy::ALL.select { |kind| @guards.any? { |g| g.kind == kind.name } }.map(&:name)
+    attr_reader :kinds
 
     # The pictures this floor needs, which is every picture of every kind standing on it.
     def pictures = kinds.flat_map { |name| Enemy[name].pictures }.uniq.sort

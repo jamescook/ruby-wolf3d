@@ -114,6 +114,10 @@ module Wolf3D
       Field.new(name: :weapon, label: nil,      digits: nil)
     ].freeze
 
+    # The fields a figure, key block or picture of the player's own is kept for: all but the face,
+    # which follows health.
+    FIELD_NAMES = %i[score lives health ammo keys weapon].freeze
+
     # The fields that carry a name above their figure. The face carries none — it is a picture,
     # and the original labels it with nothing either.
     def self.labelled = FIELDS.reject { |field| field.label.nil? }
@@ -214,15 +218,18 @@ module Wolf3D
       end
     end
 
-    # +player+ is who the bar is about. +lives+ and +weapon+ are the two fields kept elsewhere: how
-    # many goes are left and which weapon is in hand. +art+ is Wolfenstein's own pictures for the
+    # +player+ is who the bar is about. +lives+ and +weapons+ are the two parts that keep the other
+    # fields: how many goes are left (Lives) and which weapon is in hand (Weapons).
+    # +art+ is Wolfenstein's own pictures for the
     # bar, or nil for a release whose pictures we cannot name — then the bar draws as it drew
     # before there was any art to draw with.
     #
     # +source+ is where the build's pictures come from (Source).
-    def initialize(build:, top:, player:, lives:, weapon:, art: nil, source: Source::BAKED)
+    def initialize(build:, top:, player:, lives:, weapons:, art: nil, source: Source::BAKED)
       @b = build
       @top = top
+      # Read once while building, as the game cannot look a font up by name as it plays.
+      @font = VBlank::Graphics::Fonts.get(FONT)
       @screen = ScreenLayout.of(build)
       @across = @screen.screen_w
       @height = @screen.bar_h
@@ -231,10 +238,15 @@ module Wolf3D
       art = art.for_screen(@across) if @whole_plate
       @pictures = art && source.bar_pictures(build, art: art)
       # What to put in each field, by name.
-      @shows = { score: player.score, lives: lives, health: player.health, ammo: player.ammo,
-                 keys: player.keys, weapon: weapon }
+      @player = player
+      @lives = lives
+      @weapons = weapons
       @art = art
       @at = self.class.layout(art, across: @across)
+      # Worked out once while building: the game reads them as it plays, and the layout is
+      # arithmetic on the font and the art, which only the build can read.
+      @widths = self.class.widths(art)
+      @boundaries = art && self.class.boundaries(art, across: @across)
       declare
     end
 
@@ -242,7 +254,7 @@ module Wolf3D
     def at(field) = @at.fetch(field.name)
 
     # ...and where something +wide+ columns across sits inside that field.
-    def centred(field, wide) = self.class.centred(field, wide, @art, across: @across)
+    def centred(field, wide) = @at.fetch(field.name) + self.class.even((@widths.fetch(field.name) - wide) / 2)
 
     # PAINT IT WHEN IT CHANGED, AND NOT OTHERWISE. Health changes when you are shot, ammunition
     # when you fire, the score when you kill something; the lives and the gun in your hands
@@ -272,13 +284,27 @@ module Wolf3D
 
     private
 
+    # What a field shows now, read as the game plays: the player's figures, the goes left and the
+    # weapon in hand. Written as reads on the parts, not handed over as numbers while building,
+    # because a number handed over is only the number it was then.
+    def shown(name)
+      case name
+      when :score then @player.score
+      when :lives then @lives.left
+      when :health then @player.health
+      when :ammo then @player.ammo
+      when :keys then @player.keys
+      else @weapons.in_hand
+      end
+    end
+
     # Did any field move since it was last painted? Each keeps a copy of what it last showed, and
     # the copy is taken here rather than in the painting — so one change is noticed one time,
     # however many paints it then takes to reach the whole screen.
     def notice_change
       @changed = 0
       @remembered.each do |name, last|
-        value = @shows.fetch(name)
+        value = shown(name)
         if value != last
           @parts[name] ? @parts[name].changed : @changed = 1
           @remembered[name] = value
@@ -309,9 +335,7 @@ module Wolf3D
 
       # What each live field showed when it was last painted, so a change can be noticed.
       @changed = 0
-      @remembered = @shows.filter_map do |name, value|
-        [name, -1] unless value.is_a?(Integer)
-      end.to_h
+      @remembered = FIELD_NAMES.to_h { |name| [name, -1] }
 
       @face = 0
       @looks = 0
@@ -418,7 +442,7 @@ module Wolf3D
         @b.fill_rect 0, @top + @height - bottom.length + i, @across, 1, colour(ink)
       end
 
-      boundaries.each do |x|
+      @boundaries.each do |x|
         # HALF THE COLUMN, DOUBLED, and not the column itself. A picture on this screen must
         # start on an even column, and the framework will only draw one where it can PROVE the
         # column is even — a variable it cannot see into is refused rather than drawn in the
@@ -429,10 +453,8 @@ module Wolf3D
       end
     end
 
-    def boundaries = self.class.boundaries(@art, across: @across)
-
     def colour(index) = Palette.game[index]
-    def font = VBlank::Graphics::Fonts.get(FONT)
+    def font = @font
 
     # Centred in its own field, which is what keeps the bar looking arranged as the numbers grow
     # and shrink. A figure reserves room for every digit it could reach, so the width is the
@@ -440,7 +462,7 @@ module Wolf3D
     def draw_figure(field)
       return draw_figure_in_numerals(field) if @art
 
-      @b.draw_number @shows.fetch(field.name), centred(field, field.digits * font.cell_w),
+      @b.draw_number shown(field.name), centred(field, field.digits * font.cell_w),
                      @top + FIGURE_ROW, colour(FIGURE), digits: field.digits, font: FONT
     end
 
@@ -450,7 +472,7 @@ module Wolf3D
     # as the original's LatchNumber draws N_BLANKPIC (wolf4sdl: wl_agent.cpp, LatchNumber).
     def draw_figure_in_numerals(field)
       x, y = place(field, centred(field, field.digits * @art.digit_width), FIGURE_ROW)
-      @b.draw_number @shows.fetch(field.name), x, y, digits: field.digits, font: NUMERALS_FONT
+      @b.draw_number shown(field.name), x, y, digits: field.digits, font: NUMERALS_FONT
     end
 
     # The bar's numerals as a font: the row of them cut into its eleven pictures, the blank first
@@ -541,7 +563,7 @@ module Wolf3D
     def draw_face(field)
       return unless @art
 
-      @face = ((@shows.fetch(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
+      @face = ((shown(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
       @face = BANDS - 1 - @face
       @face.clamp! 0, BANDS - 1
       # The three looks of a band sit together in the row, so a band is three pictures along —
@@ -569,7 +591,7 @@ module Wolf3D
       return unless @art
 
       groups = @art.weapon_width / WEAPON_GROUP
-      @gun = @shows.fetch(:weapon) * groups
+      @gun = shown(:weapon) * groups
       x, top = place(field, at(field), (@height - @art.weapon_height) / 2)
       groups.times do |g|
         draw_from_strip(:_bar_weapon, @gun + g, x + (g * WEAPON_GROUP), top)
@@ -582,7 +604,7 @@ module Wolf3D
     def draw_keys(field)
       return draw_key_blocks(field) unless @art
 
-      keys = @shows.fetch(:keys)
+      keys = shown(:keys)
       x, top = place(field, at(field), (@height - (METALS.length * @art.key_height)) / 2)
 
       METALS.each_key.with_index do |name, n|
@@ -595,7 +617,7 @@ module Wolf3D
     # What the bar showed before there was any art: two blocks side by side, drawn dark, and
     # the one you are carrying painted over in its own metal.
     def draw_key_blocks(field)
-      keys = @shows.fetch(:keys)
+      keys = shown(:keys)
       wide = (METALS.length * KEY_W) + ((METALS.length - 1) * KEY_GAP)
       left = centred(field, wide)
       y = @top + FIGURE_ROW - 2

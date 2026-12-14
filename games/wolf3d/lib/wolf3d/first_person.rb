@@ -13,8 +13,6 @@ module Wolf3D
     game_variables pulled: :lift_pulled, lift_secret: :lift_secret, lift_wait: :lift_wait
     # How tough the player chose to be, which the guards and the shots read (#declare).
     game_variables difficulty: :difficulty
-    # What this floor has to find, for the tally (#declare_floor_totals).
-    game_variables kill_total: :kill_total, secret_total: :secret_total, treasure_total: :treasure_total
 
     # WORKING ROOM, every name below: set, read and finished with inside one step of one frame. Each
     # line is one job's; #declare_scratch gives each its first number, in the same groups.
@@ -1018,7 +1016,7 @@ module Wolf3D
     def declare_bar
       @border = PlayBorder.new(build: @b) if @layout.framed?
       @bar = StatusBar.new(build: @b, top: @layout.bar_top, art: @bar_art, player: @player,
-                           lives: @lives.left, weapon: @weapons.in_hand, source: @source)
+                           lives: @lives, weapons: @weapons, source: @source)
     end
 
     # WORKING ROOM. Every one of these is scratch — set, read and finished with inside a single
@@ -1192,11 +1190,13 @@ module Wolf3D
     def declare_floor_totals
       first = @floors.first_floor
       tables = @this_floor.tables
-      @kill_total = tables.fetch_floor_value(:kills, 0) do
+      # `var`s, set from the first floor's numbers at power-on: a pack gives those numbers from a
+      # table as the game runs, and a save keeps a variable, not a table read.
+      @kill_total = @b.var(:kill_total, tables.fetch_floor_value(:kills, 0) do
         first.guards&.to_kill(Guards::DEFAULT_DIFFICULTY) || 0
-      end
-      @secret_total = tables.fetch_floor_value(:pushwalls, 0)
-      @treasure_total = tables.fetch_floor_value(:treasure, 0) { @pickups.treasure_total(0) }
+      end)
+      @secret_total = @b.var(:secret_total, tables.fetch_floor_value(:pushwalls, 0))
+      @treasure_total = @b.var(:treasure_total, tables.fetch_floor_value(:treasure, 0) { @pickups.treasure_total(0) })
       @lasting.keep @kill_total, @secret_total, @treasure_total
     end
 

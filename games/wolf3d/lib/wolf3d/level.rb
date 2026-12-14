@@ -47,6 +47,10 @@ module Wolf3D
       @height = height
       @walls = walls
       @things = things
+      # Worked out once while building: the game asks where the player starts and where an episode
+      # ends as it plays too, and a scan of the map is not something the console does.
+      @start = each_cell.filter_map { |x, y| FACINGS[thing_code(x, y)]&.then { |f| Start.new(x: x, y: y, facing: f) } }.first
+      @exits = each_cell.select { |x, y| exit?(x, y) }
     end
 
     def wall_code(x, y) = @walls[(y * @width) + x]
@@ -63,7 +67,7 @@ module Wolf3D
 
     # Every cell of this floor that ends the episode, which is a short run of them side by side
     # or none at all.
-    def exits = @exits ||= each_cell.select { |x, y| exit?(x, y) }
+    attr_reader :exits
     def floor?(x, y) = wall_code(x, y) >= FLOOR || ambush?(x, y)
     def pushwall?(x, y) = thing_code(x, y) == PUSHWALL
 
@@ -88,10 +92,7 @@ module Wolf3D
 
     def inside?(x, y) = x >= 0 && y >= 0 && x < @width && y < @height
 
-    def start
-      @start ||= each_cell.filter_map { |x, y| FACINGS[thing_code(x, y)]&.then { |f| Start.new(x: x, y: y, facing: f) } }
-                          .first
-    end
+    attr_reader :start
 
     # THE SAME FLOOR WITH THE PLAYER PUT DOWN SOMEWHERE ELSE, which is a measuring and demoing
     # tool rather than a way to play — the same kind of dial as which floors to ship.

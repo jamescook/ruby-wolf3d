@@ -13,7 +13,7 @@ module Wolf3D
   # its fields. What lives here is the shape of a slot, how wide each field is, where every guard
   # of every floor started, and putting a floor's guards back when it starts.
   class GuardPool
-    game_variables :first, :count, :kill_total, :killed_at_start, saved: false
+    game_variables :kill_total, :killed_at_start, first: :guard_pool_first, count: :guard_pool_count, saved: false
 
     # HOW BIG EACH OF A GUARD'S FIELDS REALLY NEEDS TO BE. A pool is one list per field and a
     # slot is a whole 32-bit number unless it is told otherwise, so left alone a guard takes four

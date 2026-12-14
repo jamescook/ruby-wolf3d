@@ -24,7 +24,8 @@ module Wolf3D
   # never played. Nothing is a build error: a floor that is quieter than it might be is better
   # than a cartridge that will not build.
   class Sounds
-    game_variables :adlib_priority_sounding, :adlib_priority_asked, :adlib_asked, :adlib_frames_left,
+    game_variables :adlib_priority_sounding, :adlib_priority_asked, :adlib_asked,
+                   adlib_frames_left: :sounds_adlib_frames_left,
                    saved: false
 
     # The player's own guns. Three of the four are recordings. The knife is an AdLib effect.

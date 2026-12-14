@@ -16,11 +16,12 @@ module Wolf3D
   # IT IS ONLY WORK WHEN IT MOVES. The picture on this screen is numbers into one table of colours, so
   # a tint rewrites the table, which costs nothing on a pass where the step has not changed.
   class ScreenFlash
-    # The two counts, in sixths, and whether either is running (#hurt, #bonus).
-    game_variables :damage, :bonus, :running, saved: false
+    # The two counts, in sixths, and whether either is running (#hurt, #bonus). The bonus count and
+    # the step on show are named for the tests, which read what the player would see of them.
+    game_variables :damage, :running, bonus: :screen_flash_bonus, saved: false
     # The step each count comes to this pass, the step that should show, and the step the colour
     # table holds now (#run, #show). Red's steps come first, then gold's.
-    game_variables :red, :gold, :wanted, :shown, saved: false
+    game_variables :red, :gold, :wanted, shown: :screen_flash_shown, saved: false
 
     # HOW FAR TOWARD THE COLOUR EACH STEP GOES, as a percentage. InitRedShifts builds six reds at one
     # eighth a step and three golds at one twentieth a step, which is why gold is a glance and red can

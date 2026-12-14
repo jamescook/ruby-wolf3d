@@ -584,8 +584,8 @@ module Wolf3D
     def fall_again(boss)
       hit = %i[state ticks].to_h { |field| [field, @pool.field_ref(field, boss)] }
       @blow = @fall_of[hit[:state]]
-      hit[:state] = @blow
-      hit[:ticks] = @ticks_of[@blow]
+      hit[:state].store!(@blow)
+      hit[:ticks].store!(@ticks_of[@blow])
     end
 
     private
@@ -1516,7 +1516,7 @@ module Wolf3D
     # and a guard who was not already coming starts now, however little the shot took off him.
     #
     # HIS FIELDS ARE KEPT IN A HASH because a name holds a value, so `hp -= @wound` on a local would
-    # leave the guard as he was. A write to a slot of the Hash reaches the field.
+    # leave the guard as he was. `store!` and `decrease!` on a slot of the Hash write the field.
     def wound_guard
       hit = %i[hp state ticks togo noticed].to_h { |field| [field, @pool.field_ref(field, @target)] }
 
@@ -1526,7 +1526,7 @@ module Wolf3D
       # while one that misses does not.
       @player.noise = FirstPerson::HEARD_FOR
       @wound = @wound * 2 if @roused_of[hit[:state]] == 0
-      hit[:hp] -= @wound
+      hit[:hp].decrease!(@wound)
 
       if hit[:hp] <= 0
         # WHAT KILLING HIM IS WORTH AND WHAT HE WAS CARRYING, both read BEFORE he starts falling
@@ -1536,8 +1536,8 @@ module Wolf3D
         @cam.remember_spot if @ends_episode[hit[:state]] == 1 if @cam
         @left = @leaves_of[hit[:state]]
         @blow = @fall_of[hit[:state]]
-        hit[:state] = @blow
-        hit[:ticks] = @ticks_of[@blow]
+        hit[:state].store!(@blow)
+        hit[:ticks].store!(@ticks_of[@blow])
         # ...and one off the floor's tally, which is a different thing from the score: the score
         # is kept across floors and this is how much of THIS floor has been cleared.
         @player.kills += 1
@@ -1551,10 +1551,10 @@ module Wolf3D
         # this comes first and reaches everything, a boss included.
         if @roused_of[hit[:state]] == 0
           @blow = @chase_of[hit[:state]]
-          hit[:state] = @blow
-          hit[:ticks] = @ticks_of[@blow]
-          hit[:togo] = 0.0
-          hit[:noticed] = 1
+          hit[:state].store!(@blow)
+          hit[:ticks].store!(@ticks_of[@blow])
+          hit[:togo].store!(0.0)
+          hit[:noticed].store!(1)
           @sounds&.say(@sighting_voice[hit[:state]])
         end
         # ...and then the flinch, for a kind that has one. Odd or even decides which of the two
@@ -1568,8 +1568,8 @@ module Wolf3D
         if @flinches_of[hit[:state]] == 1
           @blow = @hurt_of[hit[:state]]
           @blow = @hurt2_of[hit[:state]] if (hit[:hp] % 2) == 0
-          hit[:state] = @blow
-          hit[:ticks] = @ticks_of[@blow]
+          hit[:state].store!(@blow)
+          hit[:ticks].store!(@ticks_of[@blow])
         end
       end
     end
