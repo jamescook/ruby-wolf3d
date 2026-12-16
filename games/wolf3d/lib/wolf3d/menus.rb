@@ -470,7 +470,7 @@ module Wolf3D
       @pan = @waited / pan_step(travel, over)
       # Out and back: past the far end it walks home again.
       @pan = (travel * 2) - @pan if @pan > travel
-      @pan.clamp! 0, travel
+      @pan = @pan.clamp(0, travel)
       @b.blit :"menu_#{art}", -(@pan * 2), down
     end
 

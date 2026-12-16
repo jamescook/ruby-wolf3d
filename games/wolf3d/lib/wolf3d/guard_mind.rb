@@ -853,7 +853,7 @@ module Wolf3D
         @line_dir = -1 if @line_end < @cellx
         @absx = (@player.x - @fromx).abs
         @line_slope = (@player.y - @fromy) / @absx
-        @line_slope.clamp!(-MOST_SLOPE_CELLS_PER_CELL, MOST_SLOPE_CELLS_PER_CELL)
+        @line_slope = @line_slope.clamp(-MOST_SLOPE_CELLS_PER_CELL, MOST_SLOPE_CELLS_PER_CELL)
         # Where it leaves the guard's own column: the part of his cell between him and that edge.
         @atx = @fromx - @cellx.to_f
         @atx = 1.0 - @atx if @line_dir == 1
@@ -880,7 +880,7 @@ module Wolf3D
         @line_dir = -1 if @line_end < @celly
         @absy = (@player.y - @fromy).abs
         @line_slope = (@player.x - @fromx) / @absy
-        @line_slope.clamp!(-MOST_SLOPE_CELLS_PER_CELL, MOST_SLOPE_CELLS_PER_CELL)
+        @line_slope = @line_slope.clamp(-MOST_SLOPE_CELLS_PER_CELL, MOST_SLOPE_CELLS_PER_CELL)
         @aty = @fromy - @celly.to_f
         @aty = 1.0 - @aty if @line_dir == 1
         @line_cross = @fromx + (@line_slope * @aty)
@@ -1103,7 +1103,7 @@ module Wolf3D
       @celly = 0 - @celly if @celly < 0
       @away = @cellx
       @away = @celly if @celly > @away
-      @away.clamp! 0, @reach
+      @away = @away.clamp(0, @reach)
     end
 
     # He raises his gun, or the dog gathers itself — which of the two is a column of the state

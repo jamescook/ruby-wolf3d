@@ -93,13 +93,13 @@ module Wolf3D
       @gold = 0
       if @damage > 0
         @red = (@damage / COUNT_PER_RED) + 1
-        @red.clamp! 0, REDS.length
+        @red = @red.clamp(0, REDS.length)
         @damage -= PER_PASS
         @damage = 0 if @damage < 0
       end
       if @bonus > 0
         @gold = (@bonus / COUNT_PER_GOLD) + 1
-        @gold.clamp! 0, GOLDS.length
+        @gold = @gold.clamp(0, GOLDS.length)
         @bonus -= PER_PASS
         @bonus = 0 if @bonus < 0
       end

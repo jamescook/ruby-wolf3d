@@ -77,7 +77,7 @@ module Wolf3D
     def give_one
       @sounds&.play_adlib_named(:one_up)
       @left += 1
-      @left.clamp! 0, MOST
+      @left = @left.clamp(0, MOST)
     end
 
     # See FirstPerson#hand_end_of_game_to_menus.

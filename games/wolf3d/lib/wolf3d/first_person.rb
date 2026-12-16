@@ -1376,8 +1376,8 @@ module Wolf3D
 
       @stepx = @sin[@player.angle + QUARTER] * WALK
       @stepy = @sin[@player.angle] * WALK
-      @stepx.flip! if b.held(:down)
-      @stepy.flip! if b.held(:down)
+      @stepx = -@stepx if b.held(:down)
+      @stepy = -@stepy if b.held(:down)
 
       if b.held(:up) || b.held(:down)
         take_step
@@ -1451,8 +1451,8 @@ module Wolf3D
       if b.held(:l) || b.held(:r)
         @stepx = @sin[@player.angle] * WALK
         @stepy = @sin[@player.angle + QUARTER] * WALK
-        @stepy.flip! if b.held(:l)
-        @stepx.flip! if b.held(:r)
+        @stepy = -@stepy if b.held(:l)
+        @stepx = -@stepx if b.held(:r)
         take_step
         take_step if b.held(:a)
       end
@@ -1721,10 +1721,10 @@ module Wolf3D
                 @sounds.door_shuts
               end
             end
-            @swing.approach! DOOR_WIDE, DOOR_STEP
+            @swing += (DOOR_WIDE - @swing).clamp(-DOOR_STEP, DOOR_STEP)
             store_door_swing(door)
           elsif @swing > 0.0
-            @swing.approach! 0.0, DOOR_STEP
+            @swing += (0.0 - @swing).clamp(-DOOR_STEP, DOOR_STEP)
             store_door_swing(door)
           end
         end
@@ -1851,7 +1851,7 @@ module Wolf3D
       end
 
       # ...AND NO NEARER THAN THIS, which is not about perspective. See NEAREST.
-      @depth.clamp!(NEAREST, FAR)
+      @depth = @depth.clamp(NEAREST, FAR)
 
       # The perspective divide, which is the whole trick: a wall twice as far away covers half
       # as much of the screen.

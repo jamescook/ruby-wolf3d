@@ -638,9 +638,9 @@ module Wolf3D
     def covers_any_strips
       @lstrip = (@cx - (@theight / 2)) / FP::COLUMN_W
       @s0 = @lstrip
-      @s0.clamp! 0, @screen.strips
+      @s0 = @s0.clamp(0, @screen.strips)
       @s1 = @lstrip + (@theight / FP::COLUMN_W)
-      @s1.clamp! 0, @screen.strips
+      @s1 = @s1.clamp(0, @screen.strips)
       @s1 > @s0
     end
 

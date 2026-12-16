@@ -345,7 +345,7 @@ module Wolf3D
     def give_ammunition(rounds)
       if @player.ammo < MOST_AMMO
         @player.ammo += rounds
-        @player.ammo.clamp! 0, MOST_AMMO
+        @player.ammo = @player.ammo.clamp(0, MOST_AMMO)
         @took = 1
       end
     end
@@ -353,7 +353,7 @@ module Wolf3D
     def give_health(points)
       if @player.health < FULL_HEALTH
         @player.health += points
-        @player.health.clamp! 0, FULL_HEALTH
+        @player.health = @player.health.clamp(0, FULL_HEALTH)
         @took = 1
       end
     end
@@ -368,7 +368,7 @@ module Wolf3D
     # collected everything is told they found four fifths of it.
     def give_another_go
       @player.health += ONE_UP_HEAL
-      @player.health.clamp! 0, FULL_HEALTH
+      @player.health = @player.health.clamp(0, FULL_HEALTH)
       give_ammunition(ONE_UP_ROUNDS)
       @lives&.give_one
       @player.treasures += 1

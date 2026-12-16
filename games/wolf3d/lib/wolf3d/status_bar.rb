@@ -565,7 +565,7 @@ module Wolf3D
 
       @face = ((shown(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
       @face = BANDS - 1 - @face
-      @face.clamp! 0, BANDS - 1
+      @face = @face.clamp(0, BANDS - 1)
       # The three looks of a band sit together in the row, so a band is three pictures along —
       # and counted in groups of eight columns rather than in whole faces, which is how the walk
       # reads them: a face is `@art.face_width / FACE_GROUP` groups.
