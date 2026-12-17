@@ -59,7 +59,7 @@ module Wolf3D
     # The player firing (wl_agent.cpp, GunAttack and KnifeAttack): the guard in the sights and how
     # far in front he is (closest, viewdist), each guard's place along and across the line you look
     # down, and what the one who falls leaves behind.
-    game_variables :target, :nearest, :fwd, :sideways, :left, saved: false
+    game_variables :target, :aim_x, :aim_y, :nearest, :fwd, :sideways, :left, saved: false
     # Men in the player's way (wl_agent.cpp, TryMove's MINACTORDIST test): whether anybody was near
     # at the last look and how many passes until the next, where the player wants to step, and
     # whether a man is in that step.
@@ -383,6 +383,8 @@ module Wolf3D
       @wound = 0
 
       @target = 0
+      @aim_x = 0.0
+      @aim_y = 0.0
       @nearest = 0.0
       @fwd = 0.0
       @sideways = 0.0
@@ -588,13 +590,16 @@ module Wolf3D
     # THE DEATH CAM HAS LINED UP, and the body in slot +boss+ gets up and falls again: from the first
     # picture of the fall, which a body's state still knows the way to.
     def fall_again(boss)
-      hit = %i[state ticks].to_h { |field| [field, @pool.field_ref(field, boss)] }
-      @blow = @fall_of[hit[:state]]
-      hit[:state].store!(@blow)
-      hit[:ticks].store!(@ticks_of[@blow])
+      @pool.each { |guard| fall_from_start(guard) if guard.index == boss }
     end
 
     private
+
+    def fall_from_start(guard)
+      @blow = @fall_of[guard.state]
+      guard.state = @blow
+      guard.ticks = @ticks_of[@blow]
+    end
 
     # A DOG HAS NO GUN, so the only way it can hurt you is to reach you — and its jaws close at
     # the end of the second picture of the jump, whether or not anything is in the way. There is
@@ -1502,6 +1507,8 @@ module Wolf3D
       if @fwd > 0.0 && @fwd < @nearest && @sideways.abs < (@fwd * AIM)
         @nearest = @fwd
         @target = guard.index
+        @aim_x = guard.x
+        @aim_y = guard.y
       end
     end
 
@@ -1509,8 +1516,8 @@ module Wolf3D
     # and the weapon does not — every gun in this game does the same damage, so a chain gun is
     # not a harder-hitting pistol, it is more pistol shots.
     def hit_target(with_knife)
-      x = @pool.field_ref(:x, @target)
-      y = @pool.field_ref(:y, @target)
+      x = @aim_x
+      y = @aim_y
       @cellx = (@player.x.to_i - x.to_i)
       @cellx = 0 - @cellx if @cellx < 0
       @celly = (@player.y.to_i - y.to_i)
@@ -1527,7 +1534,7 @@ module Wolf3D
         check_line_from(x, y)
         roll_gun_wound if @clear == 1
       end
-      wound_guard if @wound > 0
+      @pool.each { |guard| wound_guard(guard) if guard.index == @target } if @wound > 0
     end
 
     # ...AND WHAT A GUN DOES, by distance, where the third case can miss outright: past four
@@ -1557,47 +1564,45 @@ module Wolf3D
     # for getting the first one in. Then he either falls over or flinches and comes for you —
     # and a guard who was not already coming starts now, however little the shot took off him.
     #
-    # HIS FIELDS ARE KEPT IN A HASH because a name holds a value, so `hp -= @wound` on a local would
-    # leave the guard as he was. `store!` and `decrease!` on a slot of the Hash write the field.
-    def wound_guard
-      hit = %i[hp state ticks togo noticed].to_h { |field| [field, @pool.field_ref(field, @target)] }
-
+    # He is written in a walk, where `guard.hp -= @wound` changes the guard: `hp -= @wound` on a local
+    # copy of his hp would leave him as he was.
+    def wound_guard(guard)
       # A MAN WHO IS HIT CRIES OUT, and that is a noise like a gunshot — the original's own flag
       # is commented "true when shooting or screaming" and it is set here, where the damage is
       # done, rather than with the weapon. It is what makes a knife that LANDS bring the room
       # while one that misses does not.
       @player.noise = FirstPerson::HEARD_FOR
-      @wound = @wound * 2 if @roused_of[hit[:state]] == 0
-      hit[:hp].decrease!(@wound)
+      @wound = @wound * 2 if @roused_of[guard.state] == 0
+      guard.hp -= @wound
 
-      if hit[:hp] <= 0
+      if guard.hp <= 0
         # WHAT KILLING HIM IS WORTH AND WHAT HE WAS CARRYING, both read BEFORE he starts falling
         # over — a state number is what says which kind he is, and in a moment it will say he is
         # a body instead.
-        @scoring.pay(@points_of[hit[:state]])
-        @cam.remember_spot if @ends_episode[hit[:state]] == 1 if @cam
-        @left = @leaves_of[hit[:state]]
-        @blow = @fall_of[hit[:state]]
-        hit[:state].store!(@blow)
-        hit[:ticks].store!(@ticks_of[@blow])
+        @scoring.pay(@points_of[guard.state])
+        @cam.remember_spot if @ends_episode[guard.state] == 1 if @cam
+        @left = @leaves_of[guard.state]
+        @blow = @fall_of[guard.state]
+        guard.state = @blow
+        guard.ticks = @ticks_of[@blow]
         # ...and one off the floor's tally, which is a different thing from the score: the score
         # is kept across floors and this is how much of THIS floor has been cleared.
         @player.kills += 1
         # ...and he leaves what he was carrying in the cell he fell in, which is the loop the
         # whole game runs on: shoot a guard, take what he was carrying, shoot the next one. Half
         # a clip from most of them, a machine gun from an SS, and nothing at all from a dog.
-        @pickups&.drop_guard_item(@target, leaving: @left)
+        @pickups&.drop_guard_item(guard, leaving: @left)
       else
         # BEING SHOT AT COUNTS AS BEING SEEN, whatever the thing does about the wound itself —
         # the original rouses one that had not noticed you BEFORE it asks which kind it is. So
         # this comes first and reaches everything, a boss included.
-        if @roused_of[hit[:state]] == 0
-          @blow = @chase_of[hit[:state]]
-          hit[:state].store!(@blow)
-          hit[:ticks].store!(@ticks_of[@blow])
-          hit[:togo].store!(0.0)
-          hit[:noticed].store!(1)
-          @sounds&.say(@sighting_voice[hit[:state]])
+        if @roused_of[guard.state] == 0
+          @blow = @chase_of[guard.state]
+          guard.state = @blow
+          guard.ticks = @ticks_of[@blow]
+          guard.togo = 0.0
+          guard.noticed = 1
+          @sounds&.say(@sighting_voice[guard.state])
         end
         # ...and then the flinch, for a kind that has one. Odd or even decides which of the two
         # it wears, so the same wound twice running does not look like a repeat.
@@ -1607,11 +1612,11 @@ module Wolf3D
         # rounds landing on him. Writing the same state back would restart its count and rob him
         # of the rest of the picture he was in, so the whole block is skipped rather than made
         # to write over itself. See Behaviour#flinch_from.
-        if @flinches_of[hit[:state]] == 1
-          @blow = @hurt_of[hit[:state]]
-          @blow = @hurt2_of[hit[:state]] if (hit[:hp] % 2) == 0
-          hit[:state].store!(@blow)
-          hit[:ticks].store!(@ticks_of[@blow])
+        if @flinches_of[guard.state] == 1
+          @blow = @hurt_of[guard.state]
+          @blow = @hurt2_of[guard.state] if (guard.hp % 2) == 0
+          guard.state = @blow
+          guard.ticks = @ticks_of[@blow]
         end
       end
     end

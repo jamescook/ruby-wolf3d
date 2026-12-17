@@ -161,18 +161,16 @@ module Wolf3D
     #
     # It also means starting the floor again needs nothing said about clips at all. A guard who is
     # standing up again has this field put back with the rest of him.
-    # +slot+ is which guard, as the shooting knows him — a number rather than a row handle,
-    # because that is what the piece that works out who was hit is holding.
+    # +guard+ is the guard, in the shooting's walk of the guards.
     # +leaving+ is WHAT he left, as Enemy::LEAVES numbers it — half a clip from most of them, a
     # machine gun from an SS, and nothing at all from a dog, which carried none.
-    def drop_guard_item(slot, leaving:)
-      guard = { left: @pool.field_ref(:dropped, slot) } # a Hash, since a name holds a value
-      guard[:left].store!(leaving)
+    def drop_guard_item(guard, leaving:)
+      guard.dropped = leaving
       # A GUN YOU ALREADY HAVE IS A CLIP INSTEAD, which is the original's own line and the reason
       # an SS is worth killing twice: the first one arms you and every one after it feeds the gun.
       return if @weapons.nil?
 
-      guard[:left].store!(CLIP_LEFT) if guard[:left] == MACHINE_GUN_LEFT && @weapons.already_has(Weapons::MACHINE_GUN)
+      guard.dropped = CLIP_LEFT if guard.dropped == MACHINE_GUN_LEFT && @weapons.already_has(Weapons::MACHINE_GUN)
     end
 
     # --- what the drawing asks -------------------------------------------------------

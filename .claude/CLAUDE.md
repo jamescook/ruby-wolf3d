@@ -247,6 +247,6 @@ comments — those stay conversational and explain generously (see above).
 
 What the verbs do is VBlank's to document (`.claude/rules/shared/games.md`). The habits:
 
-- `flip` (not `negate`) for reversing direction.
+- `x = -x` (not `negate`) for reversing direction.
 - Underscore prefix (`_ray_x`) for scratch/temp variables.
 - `func` for subroutines, `scene` for game states, `call hash, number: var` for dispatch.
