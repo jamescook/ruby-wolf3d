@@ -44,9 +44,6 @@ module Wolf3D
     LOUDEST = [2324, 3739, 13_483, 4096, 4645, 1424, 5068, 2699, 2041, 3183, 5940, 5799, 4816, 1714, 4510, 6086, 5247,
                5459, 3477, 5399, 7158, 4709, 2934, 3945, 3425, 6908, 4405].freeze
 
-    # Where a recording is kept once made, under the game's own folder.
-    RECORDINGS_DIR = "tmp/music"
-
     def self.from(game_data) = new(head: game_data.read("AUDIOHED"), audio: game_data.read("AUDIOT"))
 
     def initialize(head:, audio:)
@@ -69,12 +66,11 @@ module Wolf3D
     # to any of them makes it again. It is written to one side and moved in, so builds running at
     # once never read half of one.
     def recording(number, rate:)
-      path = File.join(Wolf3D.home, RECORDINGS_DIR, "#{Digest::SHA256.hexdigest(fingerprint(number, rate))}.pcm")
+      path = File.join(kept_recordings.path, "#{Digest::SHA256.hexdigest(fingerprint(number, rate))}.pcm")
       return File.binread(path) if File.exist?(path)
 
       pcm = OPL2Track.render(writes(number), rate: rate, loudest: LOUDEST[number], ticks_per_second: TICKS_PER_SECOND)
                      .pack("c*")
-      FileUtils.mkdir_p(File.dirname(path))
       unfinished = "#{path}.#{Process.pid}.#{Ractor.current.object_id}"
       File.binwrite(unfinished, pcm)
       File.rename(unfinished, path)
@@ -82,6 +78,9 @@ module Wolf3D
     end
 
     private
+
+    # Where the recordings are kept: a folder of VBlank's that clears itself (Cartridge::KeptFolder).
+    def kept_recordings = VBlank::Cartridge::KeptFolder.for("adlib_recordings", matching: "*.pcm", from: __FILE__)
 
     # The chip's two files are VBlank's, so a VBlank that plays differently makes each one again.
     def fingerprint(number, rate)

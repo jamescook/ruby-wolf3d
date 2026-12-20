@@ -146,7 +146,7 @@ The game has three layers, and they load in that order (see `games/wolf3d/lib/wo
   `adlib_effect_player.rb` — the original's effect driver, playing one channel of VBlank's model of
   that chip (`VBlank::Audio::OPL2`) while building, so the cartridge holds recordings.
   `adlib_music.rb` — the tracks in AUDIOT, which are logs of writes to it, played through all nine
-  channels (`VBlank::Audio::OPL2Track`) into a recording, kept under `tmp/music` and never committed.
+  channels (`VBlank::Audio::OPL2Track`) into a recording, kept in VBlank's folder for recordings (`.cache/vblank/adlib_recordings`) and never committed.
 - `games/wolf3d/lib/wolf3d/fixture/release.rb` — a made-up release built in memory, so most of the suite
   runs with no copy of the game present.
 

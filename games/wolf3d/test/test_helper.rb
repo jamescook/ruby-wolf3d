@@ -108,14 +108,14 @@ module Wolf3DTest
   # nought is never written), so the bytes give it frames to spare; a routine that has not finished
   # in them is a fault, not a short pack.
   #
-  # KEPT IN THE BUILD'S OWN PACK CACHE (DataPack::CACHE). Its key is the copy's bytes, the routine
+  # KEPT IN THE BUILD'S OWN PACK CACHE (VBlank's kept folder for packs). Its key is the copy's bytes, the routine
   # and its slots, VBlank and the Ruby, so a hit is exactly what this run would have written: a
   # change to any of them, or a copy a test damaged, runs the routine again. It is KEPT A PART AT A
   # TIME (DataPack::PARTS), so a change to one part replays that part and the parts that read its
   # slots: the block is handed the routine of just those, which is what it plays.
   def slots_unpacked_from(original)
     pack = Wolf3D::DataPack.declare(VBlank::Builder.new, from: original)
-    cache = VBlank::Original::PackCache.new(Wolf3D::DataPack::CACHE)
+    cache = VBlank::Original::PackCache.new(VBlank::Original::PackCache.default_folder(from: __FILE__))
     cache.slot_bytes(pack.unpacking, parts: pack.unpacking_parts) do |missed_routine, _names|
       frames = (missed_routine.byte_size / 256) + 400
       run = missed_routine.run_fastest(frames: frames)
@@ -129,7 +129,7 @@ module Wolf3DTest
   # copy of the game. The key is the program the game's block builds, with its settings, so a
   # change to the game, to the copy it reads or to the framework builds it again, and nothing else
   # does. What the cache did is said at the end of the run.
-  BUILDS = VBlank::Testing::CartridgeCache.new(File.expand_path("../../../.cache/builds", __dir__))
+  BUILDS = VBlank::Testing::CartridgeCache.new
   Minitest.after_run { BUILDS.report }
 
   # THE CARTRIDGE OF THE SLICE THIS TEST CLASS PLAYS (`slice :floor_one`), for the tests that build a

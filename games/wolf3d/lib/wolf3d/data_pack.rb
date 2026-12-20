@@ -14,11 +14,6 @@ module Wolf3D
     # again.
     VERSION = "19"
 
-    # Where packs are kept between builds, out of git, so only the first build from a copy runs the
-    # routine: the repository's own .cache, wherever the build was started from. Worked out as this
-    # file loads (it is games/wolf3d/lib/wolf3d/), since the game's own code may not reach the files.
-    CACHE = File.expand_path("../../../../.cache/packs", __dir__).freeze
-
     # Each part of the pack, by the name the pack's cache keeps it under: its slots (`declare`) and
     # the part of the routine that fills them, in the order they run.
     #
@@ -35,7 +30,7 @@ module Wolf3D
     # THE PACK, declared on +game+ (a build's self) and filled from +from+ (an Original::Game naming
     # the copy). Hands back the pack's handle.
     def self.declare(game, from:)
-      game.data_pack(from: from, version: VERSION, formats: [MapPlaneFormat], cache: CACHE) do |slots|
+      game.data_pack(from: from, version: VERSION, formats: [MapPlaneFormat]) do |slots|
         PARTS.each_value { |part| part.declare(slots) }
         # The routine is a program of its own, and each part's block runs on its builder: self here.
         # A part in pieces (`unpack_pieces`, the music's songs) is built once a piece, each a program

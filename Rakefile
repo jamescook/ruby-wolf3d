@@ -99,17 +99,18 @@ end
 
 # A FILM: an MP4 of the frames that show one thing, for the operator to watch without running
 # anything. Each is a file in the game's films/ that hands VBlank::Diagnostics::Film what to play;
-# this runs it and writes .cache/films/<name>.mp4, which git never sees. It needs ImageMagick and
+# this runs it and writes <name>.mp4 into VBlank's kept folder for films (.cache/vblank/films), which git never sees and which clears itself. It needs ImageMagick and
 # ffmpeg, and says which one is missing.
-desc "Make the film #{GAME}/films/NAME.rb as .cache/films/NAME.mp4"
+desc "Make the film #{GAME}/films/NAME.rb as an MP4 in .cache/vblank/films"
 task :film do
   films = Dir["#{GAME}/films/*.rb"].map { |f| File.basename(f, ".rb") }
   name = ENV.fetch("NAME") { abort "Give the film's name: rake film NAME=turning. The films are: #{films.join(', ')}." }
   abort "There is no film called #{name}. The films are: #{films.join(', ')}." unless films.include?(name)
 
-  mkdir_p ".cache/films"
-  ruby "#{GAME}/films/#{name}.rb", ".cache/films/#{name}.mp4"
-  puts "Wrote .cache/films/#{name}.mp4"
+  require "vblank"
+  out = File.join(VBlank::Cartridge::KeptFolder.for("films", matching: "*.mp4", from: __FILE__).path, "#{name}.mp4")
+  ruby "#{GAME}/films/#{name}.rb", out
+  puts "Wrote #{out}"
 end
 
 # `vblank build` of the game, whole unless OPTS names a part of it: `rake build OPTS="--slice floor_one"`.
