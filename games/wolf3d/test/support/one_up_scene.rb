@@ -8,7 +8,8 @@ module Wolf3DTest
   module OneUpScene
     STILL_FRAMES = 20
     WALK_FRAMES = 100
-    CARTRIDGE_SETTINGS = { from: 7, floors: 1, start: "51,13,east", screen: "playing" }.freeze
+    CARTRIDGE_SLICE = :floor_one
+    CARTRIDGE_SETTINGS = { from: 7, start: "51,13,east", screen: "playing" }.freeze
 
     def self.run_ends = STILL_FRAMES + WALK_FRAMES
 

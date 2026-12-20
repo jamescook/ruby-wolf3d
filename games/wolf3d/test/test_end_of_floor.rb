@@ -12,6 +12,8 @@ require_relative "test_helper"
 class TestEndOfFloor < Minitest::Test
   include Wolf3DTest
 
+  slice :floor_one
+
   Tally = Wolf3D::Tally
   World = Wolf3DTest::StepCountingWorld
 
@@ -318,7 +320,7 @@ class TestEndOfFloor < Minitest::Test
   # which the original writes 01:30 (wolf4sdl: wl_inter.cpp, parTimes), so all four places show,
   # the leading nought too. The lift is ridden on the real first floor (LiftScene).
   def test_the_par_time_is_written_in_the_games_own_numerals
-    program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1, screen: "playing", start: LiftScene.start })
+    program = sliced_game.checked_program(err: nil, settings: { screen: "playing", start: LiftScene.start })
     screen = Reference.new.input_each_frame { |frame| LiftScene.keys(frame) }
                       .run(program, frames: LiftScene::TALLY_FRAMES).screen
     places = [0, 1, 3, 4].map { |place| numeral_at(screen, Tally::CLOCK_X + (place * Wolf3D::BigLettering::LETTER), Tally::PAR_Y) }

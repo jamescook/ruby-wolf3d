@@ -5,7 +5,7 @@ require_relative "test_helper"
 # THE FLOORS WORKED OUT BY THE GAME ITSELF (FloorUnpacking), into a whole build's data pack, held to
 # what the Ruby readers work out while a trimmed build is made: Maps for the planes, and Doors,
 # Pushwalls and Elevator for what each cell means to the walk. The made-up release has a door, a
-# wall that moves and a key in one room; e2e/test_whole_copies_unpack holds both real copies.
+# wall that moves and a key in one room; whole/test_whole_copies_unpack holds both real copies.
 class TestFloorUnpacking < Minitest::Test
   include Wolf3DTest
   include UnpackedPack

@@ -29,7 +29,6 @@ require "fileutils"
 # The compressions every id Software game of the time keeps its data in, which know nothing about
 # this one. They are the repository's own lib/, beside games/.
 require_relative "../../../lib/id_software"
-require_relative "wolf3d/dials"
 require_relative "wolf3d/game_data"
 require_relative "wolf3d/vanilla"
 require_relative "wolf3d/palette"
@@ -186,7 +185,7 @@ module Wolf3D
   # when something rolls, so the same presses already play the same game. This moves that place, to
   # see a run go differently or to find one that plays well for a recording:
   #
-  #   WOLF3D_SEED=7 rake build
+  #   vblank build games/wolf3d/wolf3d.rb --set seed=7
   #
   # The original starts its table of random bytes at a place taken from the clock instead
   # (US_InitRndT, id_us_1.cpp).
@@ -195,16 +194,19 @@ module Wolf3D
 
     build.seed Integer(asked.to_s, 10)
   rescue ArgumentError
-    raise ArgumentError, "WOLF3D_SEED cannot read #{asked.inspect}. Give a whole number, like 7."
+    raise ArgumentError, "The seed setting cannot read #{asked.inspect}. Give a whole number, like 7."
   end
 
   # WHICH EPISODES THE CARTRIDGE HOLDS. Every one your copy has, unless you say otherwise —
   # and it is said in EPISODES because that is how the game is divided, how its own menu asks
   # you to choose, and the only unit anybody playing it thinks in.
   #
-  #   WOLF3D_EPISODES=1      just the first
-  #   WOLF3D_EPISODES=1,3    the first and the third
-  #   WOLF3D_EPISODES=2-4    the second to the fourth
+  #   episodes=1      just the first
+  #   episodes=1,3    the first and the third
+  #   episodes=2-4    the second to the fourth
+  #
+  # A build is asked for part of the game through SLICES below, which say these settings for it
+  # (`vblank build games/wolf3d/wolf3d.rb --slice episode_one`), or with `--set episodes=1,3`.
   #
   # WHAT IT COSTS IS ROM AND BUILD TIME AND NOTHING IN THE FRAME. Each floor adds its map, its
   # blocking, its doors, its walls that move, its guards and everything lying on it, and none
@@ -226,7 +228,7 @@ module Wolf3D
     return wanted if outside.empty?
 
     raise ArgumentError,
-          "WOLF3D_EPISODES asks for episode #{outside.join(' and ')}. This copy of the game " \
+          "The episodes setting asks for episode #{outside.join(' and ')}. This copy of the game " \
           "holds #{maps.episodes}. Give a number from 1 to #{maps.episodes}, a list like 1,3, " \
           "or a range like 2-4."
   end
@@ -236,7 +238,7 @@ module Wolf3D
     (first..(last || first)).to_a
   rescue ArgumentError
     raise ArgumentError,
-          "WOLF3D_EPISODES cannot read #{part.strip.inspect}. Give a number like 1, a list " \
+          "The episodes setting cannot read #{part.strip.inspect}. Give a number like 1, a list " \
           "like 1,3, or a range like 2-4."
   end
 
@@ -244,12 +246,13 @@ module Wolf3D
   # cartridge boots on the first floor it holds, so the only way to read what a LATER floor
   # costs is to build one that begins there:
   #
-  #   bundle exec vblank profile games/wolf3d/wolf3d.rb --set from=1 --set floors=1
+  #   bundle exec vblank profile games/wolf3d/wolf3d.rb --slice floor_one --set from=1
   #
   # Floors differ enormously in what stands on them — the second floor of the first episode
   # carries three times the guards and three times the scenery of the first — so "what does a
-  # frame cost" has no single answer for a game, only one per floor. WOLF3D_FLOORS on its own
-  # is also the fastest build there is, which is what you want while changing something else.
+  # frame cost" has no single answer for a game, only one per floor. The floors setting on its own
+  # (the slice floor_one) is also the fastest build there is, which is what you want while changing
+  # something else.
   def self.pick_floors(episodes: nil, from: 0, floors: nil)
     picked = pick_episodes(episodes).flat_map { |episode| maps.floors_of(episode) }
     picked = picked.drop(Integer(from))
@@ -259,7 +262,7 @@ module Wolf3D
   # same reason: the moments worth looking at are the far ones, and every one of them is a long
   # walk from where the map puts you.
   #
-  #   WOLF3D_FROM=8 WOLF3D_FLOORS=1 WOLF3D_START=34,17 ruby games/wolf3d/wolf3d.rb
+  #   vblank run games/wolf3d/wolf3d.rb --slice boss_floor
   #
   # puts you three cells from Hans Grosse on the boss floor of the first episode, facing him.
   # Add `,north` (or east, south, west) to say which way you are looking; without it you face
@@ -272,7 +275,7 @@ module Wolf3D
     [Integer(x), Integer(y), facing&.downcase&.to_sym]
   rescue ArgumentError, TypeError
     raise ArgumentError,
-          "WOLF3D_START cannot read #{asked.inspect}. Give a cell as x,y — or x,y,facing, " \
+          "The start setting cannot read #{asked.inspect}. Give a cell as x,y — or x,y,facing, " \
           "where facing is north, east, south or west."
   end
 
@@ -280,7 +283,7 @@ module Wolf3D
   # +holding+ is what the build holds (Holding).
   #
   # A WHOLE BUILD READS NONE OF THEM: its floors are numbers alone, and every floor is read from its
-  # data pack after it is built (Floors.unread). Only a start moved by WOLF3D_START is read here.
+  # data pack after it is built (Floors.unread). Only a start moved by the start setting is read here.
   def self.floors(which, start: nil, holding: Holding.trimmed)
     where = where_to_start(start)
     moved = where && moved_start(which.first, where)
@@ -308,7 +311,7 @@ module Wolf3D
   # exists because the other two are not quite enough on their own: standing next to a boss with
   # the pistol a new game gives you is standing next to a boss you cannot kill.
   #
-  #   WOLF3D_ARMED=chain_gun WOLF3D_AMMO=99
+  #   armed=chain_gun and ammo=99
   #
   # The four are knife, pistol, machine_gun and chain_gun. Left unsaid you get what the game
   # gives you, which is the pistol and eight rounds.
@@ -318,7 +321,7 @@ module Wolf3D
 
     Weapons::NUMBERS.fetch(asked.downcase.to_sym) do
       raise ArgumentError,
-            "WOLF3D_ARMED does not know #{asked.inspect}. The four weapons are " \
+            "The armed setting does not know #{asked.inspect}. The four weapons are " \
             "#{Weapons::NUMBERS.keys.join(', ')}."
     end
   end
@@ -329,11 +332,11 @@ module Wolf3D
   end
 
   # WHICH SCREEN THE CARTRIDGE BOOTS ON, which is a measuring tool rather than a way to play —
-  # the same kind of dial as WOLF3D_FROM above. The attract loop takes a quarter of a minute to
+  # the same kind of setting as the floors above. The attract loop takes a quarter of a minute to
   # come round, and the episode list only exists on a cartridge carrying more than one episode,
   # so a cartridge that boots straight to the screen you want to look at saves a lot of waiting:
   #
-  #   WOLF3D_SCREEN=credits ruby games/wolf3d/wolf3d.rb
+  #   vblank run games/wolf3d/wolf3d.rb --set screen=credits
   #
   # The screens are: notice, title, credits, menu, episodes, difficulty, playing, load, scores, won.
   def self.pick_screen(asked) = Menus.screen_named(asked&.to_s)
@@ -367,7 +370,25 @@ module Wolf3D
   # runs it at less than half the speed. The tape walks forward firing, so the guards wake and come.
   MEASURING_TAPE = VBlank::Playthroughs::Tape.read(File.expand_path("../measure-in-a-fight.tape", __dir__))
 
-  GAME = VBlank.game(TITLE, consoles: %i[gba]) do
+  # THE PARTS OF THE GAME A BUILD CAN BE MADE OF, each a set of the settings below that pick floors
+  # and where play starts. They are for working on the game and never for playing it: a cartridge
+  # built from one stops where its floors end. Build one with `--slice` (`vblank build`, `run`,
+  # `preview`), and list them with `vblank slices games/wolf3d/wolf3d.rb`. Nothing else builds part
+  # of the game.
+  #
+  #   floor_one      the first floor of the first episode, the quickest build there is
+  #   episode_one    the first episode's ten floors
+  #   two_episodes   the first twenty floors, which is what a list of episodes needs to be a list
+  #   boss_floor     the first episode's boss floor, three cells from Hans Grosse, facing him, with
+  #                  the chain gun and its ammunition full
+  SLICES = {
+    floor_one: { settings: { episodes: "1", floors: 1 } },
+    episode_one: { settings: { episodes: "1" } },
+    two_episodes: { settings: { episodes: "1-2" } },
+    boss_floor: { settings: { from: 8, floors: 1, start: "34,17,north", armed: "chain_gun", ammo: 99 } }
+  }.freeze
+
+  GAME = VBlank.game(TITLE, consoles: %i[gba], slices: SLICES) do
     # Drawn on the tear-free screen, and it has to be. A first-person view repaints every
     # pixel every frame, and this one costs more than a frame holds — so on a screen the
     # display reads while the game is still drawing it, the player watches the picture

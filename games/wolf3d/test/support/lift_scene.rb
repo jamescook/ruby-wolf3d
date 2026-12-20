@@ -15,7 +15,7 @@ module Wolf3DTest
     # The buttons down on +frame+, counted from one.
     def self.keys(frame) = frame == PULL_FRAME ? [:a] : []
 
-    # WOLF3D_START's x,y,facing for the first floor's secret car (Elevator#secret_cars), facing a
+    # The start setting's x,y,facing for the first floor's secret car (Elevator#secret_cars), facing a
     # lever beside it east or west: a lever is pulled only along the east-west axis
     # (FirstPerson#pull_lever, the original's Cmd_Use).
     def self.start

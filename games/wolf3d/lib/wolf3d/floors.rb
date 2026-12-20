@@ -34,7 +34,7 @@ module Wolf3D
     # plays them. +vswap+ is wanted only because a door's picture comes out of it.
     # +holding+ says whether the lists played with are sized for these floors or for any floor of
     # the original (Holding).
-    # +start_moved+ says the first floor's start was moved by WOLF3D_START, so the build knows
+    # +start_moved+ says the first floor's start was moved by the start setting, so the build knows
     # where play starts even where it reads the floors themselves from a pack (FloorTables).
     def self.from(maps, vswap, which, holding: Holding.trimmed, start_moved: false)
       new(which.map do |index|
@@ -51,7 +51,7 @@ module Wolf3D
     # FLOORS NOT READ, by number alone: what a whole build holds, whose floors are read from its
     # data pack after it is built (FloorUnpacking, FloorTables), so nothing while building may ask a
     # map about one. +which+ are the floor numbers, sixty for the whole game. +start+ is the first
-    # floor's own Level where WOLF3D_START moved where play starts, which the build then knows
+    # floor's own Level where the start setting moved where play starts, which the build then knows
     # itself; every other floor has no Level and no readers.
     def self.unread(which, holding:, start: nil)
       raise ArgumentError, "floors not read are for a whole build, which keeps room for anything (Holding)" unless holding.whole?
@@ -100,7 +100,7 @@ module Wolf3D
 
     attr_reader :holding
 
-    # Was the first floor's start moved by WOLF3D_START?
+    # Was the first floor's start moved by the start setting?
     def start_moved? = @start_moved
 
     # IS THE RELEASE EPISODES OF TEN, the last of each its secret floor? Wolfenstein's are, the
@@ -202,7 +202,7 @@ module Wolf3D
         next if how_many(kind, floor) <= room_for(kind)
 
         raise ArgumentError, "Floor #{floor.index + 1} holds #{how_many(kind, floor)} #{kind}. A whole build has room " \
-                             "for #{room_for(kind)} on one floor. Build this copy trimmed: set WOLF3D_HOLD=trimmed."
+                             "for #{room_for(kind)} on one floor. Build this copy trimmed: set hold=trimmed."
       end
     end
 

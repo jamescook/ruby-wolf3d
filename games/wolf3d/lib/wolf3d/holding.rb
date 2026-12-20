@@ -48,7 +48,7 @@ module Wolf3D
       when nil then computer && !dialled ? whole : trimmed
       when "whole" then whole
       when "trimmed" then trimmed
-      else raise ArgumentError, "The hold setting (WOLF3D_HOLD) cannot read #{asked.inspect}. Give whole or trimmed."
+      else raise ArgumentError, "The hold setting cannot read #{asked.inspect}. Give whole or trimmed."
       end
     end
 

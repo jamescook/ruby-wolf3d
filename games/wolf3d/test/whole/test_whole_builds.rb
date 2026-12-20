@@ -5,9 +5,11 @@ require_relative "../test_helper"
 # A WHOLE BUILD PLAYS AS A TRIMMED ONE (Holding): the same floors, doors, guards, pickups, menus and
 # lettering, the whole build reading them from its data pack and the trimmed one from the copy.
 # Each unpacks a whole real copy, the music with it, which is minutes, so this runs with
-# `rake e2e`, not `rake test`; test_holding has what a build holds.
+# `rake test:whole`, not `rake test`; test_holding has what a build holds.
 class TestWholeBuilds < Minitest::Test
   include Wolf3DTest
+
+  whole_game
 
   Holding = Wolf3D::Holding
 
@@ -16,7 +18,7 @@ class TestWholeBuilds < Minitest::Test
   def test_a_whole_build_holds_sixty_floors_it_has_not_read
     real_copy
     floors = Wolf3D.floors((0...Holding::FLOORS).to_a, holding: Holding.whole)
-    whole = Reference.new.run(Wolf3D::GAME.program(settings: { screen: "playing", hold: "whole" }), frames: STANDING_FRAMES)
+    whole = Reference.new.run(whole_game.program(settings: { screen: "playing", hold: "whole" }), frames: STANDING_FRAMES)
 
     assert_equal Holding::FLOORS, floors.count
     assert(floors.all? { |floor| floor.level.nil? && floor.doors.nil? && floor.guards.nil? }, "no floor read")
@@ -31,9 +33,9 @@ class TestWholeBuilds < Minitest::Test
     slots = slots_unpacked_from(original_of(real_copy))
     blank = %i[vga_pictures screen_pictures].to_h { |slot| [slot, "\x00".b * slots.fetch(slot).bytesize] }
     MenuScene::SCREENS.each do |screen|
-      program = Wolf3D::GAME.checked_program(err: nil, settings: { screen: screen, hold: "whole" }, pack_at_start: true)
+      program = whole_game.checked_program(err: nil, settings: { screen: screen, hold: "whole" }, pack_at_start: true)
       # Built for a computer too, which starts the music on and so changes what the SOUND row says.
-      trimmed_program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1, screen: screen, hold: "trimmed" })
+      trimmed_program = floor_one.checked_program(err: nil, settings: { screen: screen, hold: "trimmed" })
       trimmed = Reference.new.run(trimmed_program, frames: MenuScene::FRAMES).screen
       seen = [{}, blank].map do |changed|
         Reference.new.hand_file(pack_file_of(slots.merge(changed))).run(program, frames: MenuScene::FRAMES).screen
@@ -53,17 +55,19 @@ class TestWholeBuilds < Minitest::Test
   # A trimmed build needs two episodes, twenty floors, to have an episode list at all.
   def test_a_whole_build_draws_the_lettering_its_pack_holds
     slots = slots_unpacked_from(original_of(real_copy))
-    shown = {
-      { floors: 1, screen: "playing", start: LiftScene.start } => [:vga_pictures, LiftScene::TALLY_FRAMES,
-                                                                   ->(frame) { LiftScene.keys(frame) }],
-      { screen: "scores" } => [:small_letter_pictures, MenuScene::FRAMES, ->(_) { [] }],
-      ArticleScene::SETTINGS => [:article_pages, ArticleScene::FRAMES, ->(frame) { ArticleScene.keys(frame) }],
-      { screen: "menu" } => [:font_glyphs, MenuScene::FRAMES, ->(_) { [] }],
-      { screen: "episodes", floors: 20 } => [:font_glyphs, MenuScene::FRAMES, ->(_) { [] }]
-    }
-    shown.each do |settings, (slot, frames, keys)|
-      program = Wolf3D::GAME.checked_program(err: nil, settings: settings.merge(hold: "whole"), pack_at_start: true)
-      trimmed_program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1 }.merge(settings, hold: "trimmed"))
+    shown = [
+      # [the part the whole side is cut to (nil: the whole game), the part the trimmed side is cut to, its settings]
+      [:floor_one, :floor_one, { screen: "playing", start: LiftScene.start },
+       :vga_pictures, LiftScene::TALLY_FRAMES, ->(frame) { LiftScene.keys(frame) }],
+      [nil, :floor_one, { screen: "scores" }, :small_letter_pictures, MenuScene::FRAMES, ->(_) { [] }],
+      [ArticleScene::SLICE, ArticleScene::SLICE, ArticleScene::SETTINGS,
+       :article_pages, ArticleScene::FRAMES, ->(frame) { ArticleScene.keys(frame) }],
+      [nil, :floor_one, { screen: "menu" }, :font_glyphs, MenuScene::FRAMES, ->(_) { [] }],
+      [:two_episodes, :two_episodes, { screen: "episodes" }, :font_glyphs, MenuScene::FRAMES, ->(_) { [] }]
+    ]
+    shown.each do |whole_slice, trimmed_slice, settings, slot, frames, keys|
+      program = sliced(whole_slice).checked_program(err: nil, settings: settings.merge(hold: "whole"), pack_at_start: true)
+      trimmed_program = sliced(trimmed_slice).checked_program(err: nil, settings: settings.merge(hold: "trimmed"))
       trimmed = Reference.new.input_each_frame(&keys).run(trimmed_program, frames: frames).screen
       seen = [{}, { slot => "\x00".b * slots.fetch(slot).bytesize }].map do |changed|
         Reference.new.hand_file(pack_file_of(slots.merge(changed))).input_each_frame(&keys).run(program, frames: frames).screen
@@ -82,7 +86,7 @@ class TestWholeBuilds < Minitest::Test
   def test_a_whole_build_draws_the_pictures_its_pack_holds
     piece = first_piece_with_room_south(&:blocks)
     start = "#{piece.x},#{piece.y + 2},north"
-    program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1, screen: "playing", hold: "whole", start: start },
+    program = floor_one.checked_program(err: nil, settings: { screen: "playing", hold: "whole", start: start },
                                            pack_at_start: true)
     walls = Wolf3D::Holding::WALL_PAGES * Wolf3D::PictureUnpacking::PAGE_BYTES
     things = Wolf3D::Holding::SPRITES * Wolf3D::PictureUnpacking::PAGE_BYTES
@@ -93,8 +97,8 @@ class TestWholeBuilds < Minitest::Test
     seen = changes.map do |changed|
       Reference.new.hand_file(pack_file_of(slots.merge(changed))).run(program, frames: STANDING_FRAMES).screen
     end
-    trimmed_settings = { floors: 1, screen: "playing", hold: "trimmed", start: start }
-    trimmed = Reference.new.run(Wolf3D::GAME.program(settings: trimmed_settings), frames: STANDING_FRAMES).screen
+    trimmed_settings = { screen: "playing", hold: "trimmed", start: start }
+    trimmed = Reference.new.run(floor_one.program(settings: trimmed_settings), frames: STANDING_FRAMES).screen
 
     # A wall fills thousands of the view's pixels from this spot, and the piece and the gun each a
     # few hundred: enough over those floors that one changed picture shows.
@@ -109,7 +113,7 @@ class TestWholeBuilds < Minitest::Test
   # handed the six episodes' pack looks as the trimmed build draws it, and with the door's pictures
   # (the last Doors::DOOR_PICTURES wall pages of the copy) place nought in the pack, it does not.
   def test_a_whole_build_draws_the_doors_its_pack_holds
-    program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1, screen: "playing", hold: "whole" },
+    program = floor_one.checked_program(err: nil, settings: { screen: "playing", hold: "whole" },
                                            pack_at_start: true)
     slots = slots_unpacked_from(original_of(real_copy))
     seen = [slots, slots.merge(wall_pictures: without_door_pictures(slots.fetch(:wall_pictures)))].map do |held|
@@ -128,9 +132,9 @@ class TestWholeBuilds < Minitest::Test
   # still looks as the trimmed build draws it.
   def test_a_whole_build_lays_out_its_screens_without_vgagraph
     program = with_copy_refused(:wolf3d_vgagraph, "VGAGRAPH") do
-      Wolf3D::GAME.checked_program(err: nil, settings: { screen: "menu", hold: "whole" }, pack_at_start: true)
+      whole_game.checked_program(err: nil, settings: { screen: "menu", hold: "whole" }, pack_at_start: true)
     end
-    trimmed_program = Wolf3D::GAME.checked_program(err: nil, settings: { floors: 1, screen: "menu", hold: "trimmed" })
+    trimmed_program = floor_one.checked_program(err: nil, settings: { screen: "menu", hold: "trimmed" })
     trimmed = Reference.new.run(trimmed_program, frames: MenuScene::FRAMES).screen
     seen = Reference.new.hand_file(whole_pack_of(real_copy)).run(program, frames: MenuScene::FRAMES).screen
 
@@ -143,7 +147,7 @@ class TestWholeBuilds < Minitest::Test
   # as the trimmed build draws it.
   def test_a_whole_build_holds_its_floors_without_gamemaps
     program = with_copy_refused(:wolf3d_maps, "GAMEMAPS") do
-      Wolf3D::GAME.checked_program(err: nil, settings: { screen: "playing", hold: "whole" }, pack_at_start: true)
+      whole_game.checked_program(err: nil, settings: { screen: "playing", hold: "whole" }, pack_at_start: true)
     end
     trimmed = Reference.new.run(first_floor(hold: "trimmed"), frames: STANDING_FRAMES).screen
     seen = Reference.new.hand_file(whole_pack_of(real_copy)).run(program, frames: STANDING_FRAMES).screen
@@ -156,7 +160,7 @@ class TestWholeBuilds < Minitest::Test
   # given the shareware's, the list steps over the five episodes the shareware lacks and A starts the
   # first; given the six episodes', down lands on the second, which starts at its own first floor.
   def test_a_whole_build_offers_the_episodes_its_pack_holds
-    program = Wolf3D::GAME.checked_program(err: nil, settings: EpisodeScene::SETTINGS, pack_at_start: true)
+    program = whole_game.checked_program(err: nil, settings: EpisodeScene::SETTINGS, pack_at_start: true)
     picked = [real_shareware, real_copy].map do |data|
       run = Reference.new.hand_file(whole_pack_of(data)).input_each_frame { |f| EpisodeScene.keys(f) }
                      .run(program, frames: EpisodeScene::FRAMES)
@@ -190,7 +194,7 @@ class TestWholeBuilds < Minitest::Test
   def test_a_later_floor_looks_the_same_held_whole
     real_copy
     seen = %w[trimmed whole].map do |hold|
-      program = Wolf3D::GAME.program(settings: { floors: 1, from: 1, screen: "playing", hold: hold })
+      program = floor_one.program(settings: { from: 1, screen: "playing", hold: hold })
       Reference.new.run(program, frames: STANDING_FRAMES).screen
     end
 
@@ -247,8 +251,8 @@ class TestWholeBuilds < Minitest::Test
     real_copy
     [0, 1].each do |from|
       totals = %w[trimmed whole].map do |hold|
-        settings = { floors: 1, from: from, screen: "playing", hold: hold }
-        run = Reference.new.run(Wolf3D::GAME.program(settings: settings), frames: STANDING_FRAMES)
+        settings = { from: from, screen: "playing", hold: hold }
+        run = Reference.new.run(floor_one.program(settings: settings), frames: STANDING_FRAMES)
         %i[kill_total secret_total treasure_total].map { |name| run[name] }
       end
 
@@ -264,9 +268,9 @@ class TestWholeBuilds < Minitest::Test
     real_copy
     start = LiftScene.start
     secret = %w[trimmed whole].map do |hold|
-      settings = { floors: 1, screen: "playing", hold: hold, start: start }
+      settings = { screen: "playing", hold: hold, start: start }
       Reference.new.input_each_frame { |frame| LiftScene.keys(frame) }
-               .run(Wolf3D::GAME.program(settings: settings), frames: LiftScene::PULLED_FRAMES)[:lift_secret]
+               .run(floor_one.program(settings: settings), frames: LiftScene::PULLED_FRAMES)[:lift_secret]
     end
 
     assert_equal [1, 1], secret, "the lift pulled from #{start} is the secret one"
@@ -279,12 +283,12 @@ class TestWholeBuilds < Minitest::Test
     real_copy
     start = behind_first_patrol
     places = %w[trimmed whole].map do |hold|
-      settings = { floors: 1, screen: "playing", hold: hold, start: start }
-      run = Reference.new.run(Wolf3D::GAME.program(settings: settings), frames: PATROL_FRAMES)
+      settings = { screen: "playing", hold: hold, start: start }
+      run = Reference.new.run(floor_one.program(settings: settings), frames: PATROL_FRAMES)
       # Only the slots in use: a whole build's pool has room for the original's most.
       %i[x y dir].map { |field| run.pool(:guard, field).compact }
     end
-    at_start = Reference.new.run(Wolf3D::GAME.program(settings: { floors: 1, screen: "playing", hold: "trimmed", start: start }),
+    at_start = Reference.new.run(floor_one.program(settings: { screen: "playing", hold: "trimmed", start: start }),
                                  frames: STANDING_FRAMES)
 
     refute_equal at_start.pool(:guard, :x).compact.zip(at_start.pool(:guard, :y).compact), places.first.first(2).transpose,
@@ -325,8 +329,8 @@ class TestWholeBuilds < Minitest::Test
     real_copy
     start = beside_first_door_between_rooms(Wolf3D.maps[1])
     seen = %w[trimmed whole].map do |hold|
-      settings = { floors: 1, from: 1, screen: "playing", hold: hold, start: start }
-      Reference.new.input_each_frame(&OPEN_AND_WALK_KEYS).run(Wolf3D::GAME.program(settings: settings), frames: PLAYING_FRAMES)
+      settings = { from: 1, screen: "playing", hold: hold, start: start }
+      Reference.new.input_each_frame(&OPEN_AND_WALK_KEYS).run(floor_one.program(settings: settings), frames: PLAYING_FRAMES)
     end
 
     refute seen.first.screen.pixel(120, 60).zero?, "the view should be drawn"
@@ -341,10 +345,10 @@ class TestWholeBuilds < Minitest::Test
     real_copy
     settings = ShotGuardScene.settings(Wolf3D.maps[0])
     whole = without_sound_files do
-      Wolf3D::GAME.checked_program(err: nil, settings: settings.merge(hold: "whole"), pack_at_start: true)
+      floor_one.checked_program(err: nil, settings: settings.merge(hold: "whole"), pack_at_start: true)
     end
     [real_copy, real_shareware].each do |data|
-      trimmed = with_copy(data) { Wolf3D::GAME.checked_program(err: nil, settings: settings.merge(hold: "trimmed")) }
+      trimmed = with_copy(data) { floor_one.checked_program(err: nil, settings: settings.merge(hold: "trimmed")) }
       heard = [Reference.new, Reference.new.hand_file(whole_pack_of(data))].zip([trimmed, whole]).map do |player, program|
         run = player.input_each_frame { |frame| ShotGuardScene.keys(frame) }.run(program, frames: ShotGuardScene::FRAMES)
         assert_operator run[:kills], :>, 0, "the guard falls, from #{data.dir}"
@@ -377,7 +381,13 @@ class TestWholeBuilds < Minitest::Test
 
   private
 
-  def first_floor(hold:) = Wolf3D::GAME.program(settings: { floors: 1, screen: "playing", hold: hold })
+  def first_floor(hold:) = floor_one.program(settings: { screen: "playing", hold: hold })
+
+  # The first floor of the first episode, the part of the game the trimmed side of each of these is cut to.
+  def floor_one = whole_game.slice(:floor_one)
+
+  # The whole game cut to +slice+, or the whole game itself for nil.
+  def sliced(slice) = slice ? whole_game.slice(slice) : whole_game
 
   # ONE OF THE COPY'S FILES ANSWERING NOTHING, standing in for one no machine has. +called+ names it
   # in the error.
@@ -450,8 +460,8 @@ class TestWholeBuilds < Minitest::Test
   # The same keys on the first floor held trimmed, then whole, each run for PLAYING_FRAMES.
   def play_both(keys:, start: nil)
     %w[trimmed whole].map do |hold|
-      settings = { floors: 1, screen: "playing", hold: hold, start: start }.compact
-      Reference.new.input_each_frame(&keys).run(Wolf3D::GAME.program(settings: settings), frames: PLAYING_FRAMES)
+      settings = { screen: "playing", hold: hold, start: start }.compact
+      Reference.new.input_each_frame(&keys).run(floor_one.program(settings: settings), frames: PLAYING_FRAMES)
     end
   end
 
@@ -472,7 +482,7 @@ class TestWholeBuilds < Minitest::Test
     end
   end
 
-  # WOLF3D_START's x,y,facing for an empty cell beside the first floor's first wall that moves,
+  # The start setting's x,y,facing for an empty cell beside the first floor's first wall that moves,
   # facing it.
   def beside_first_secret_wall
     level = Wolf3D.maps[0]
@@ -486,7 +496,7 @@ class TestWholeBuilds < Minitest::Test
     end
   end
 
-  # WOLF3D_START's x,y,facing for an empty cell beside +level+'s first door with a different room
+  # The start setting's x,y,facing for an empty cell beside +level+'s first door with a different room
   # on each side, across its panel (Rooms#joins), facing it.
   def beside_first_door_between_rooms(level)
     doors = Wolf3D::Doors.new(level, Struct.new(:wall_count).new(Wolf3D::Holding::WALL_PAGES)).doors
@@ -501,7 +511,7 @@ class TestWholeBuilds < Minitest::Test
     end
   end
 
-  # WOLF3D_START's x,y,facing for an empty cell three behind the first floor's first patrolling
+  # The start setting's x,y,facing for an empty cell three behind the first floor's first patrolling
   # guard, in his room, facing the way he does.
   def behind_first_patrol
     level = Wolf3D.maps[0]

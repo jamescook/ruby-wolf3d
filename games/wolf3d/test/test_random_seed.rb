@@ -5,9 +5,11 @@ require_relative "test_helper"
 # THE SAME PRESSES PLAY THE SAME GAME. A recorded run needs every roll to come out the same: what a
 # guard rolls to hit, how much a shot takes, which way one dodges. The original starts its table of
 # random bytes at a place taken from the clock (US_InitRndT), and this game does not: it starts in
-# one place, and the dial moves that place.
+# one place, and the seed setting moves that place.
 class TestRandomSeed < Minitest::Test
   include Wolf3DTest
+
+  slice :floor_one
 
   ROW = SIDE / 2
   PASSES = 2000
@@ -43,7 +45,7 @@ class TestRandomSeed < Minitest::Test
   def test_a_seed_that_is_not_a_whole_number_is_a_friendly_error
     error = assert_raises(ArgumentError) { rolls_from("seven") }
 
-    assert_includes error.message, "WOLF3D_SEED"
+    assert_includes error.message, "seed setting"
   end
 
   # --- the whole game ---
@@ -74,7 +76,7 @@ class TestRandomSeed < Minitest::Test
     assert_equal what_the_fight_left(prompt), what_the_fight_left(late)
   end
 
-  def test_the_dial_reaches_the_game
-    Wolf3D::GAME.program(settings: { seed: "7", floors: 1 })
+  def test_the_seed_setting_reaches_the_game
+    sliced_game.program(settings: { seed: "7" })
   end
 end

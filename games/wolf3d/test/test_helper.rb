@@ -68,6 +68,11 @@ module Wolf3DTest
   def self.included(test_class)
     super
     test_class.include(VBlank::Testing::InRactors)
+    # A module that includes VBlank::Testing does not hand its includers the declarations a test class
+    # names its slice with, so they are given here. The game's whole is `Wolf3D::GAME`, and a class
+    # that plays part of it says which part (`slice :floor_one`; test/whole/ plays the whole).
+    test_class.extend(VBlank::Testing::SlicedTests::ClassMethods)
+    test_class.sliced_from { Wolf3D::GAME }
   end
 
   # THE REAL COPY OF THE GAME, for the tests that check us against the world rather than against
@@ -127,15 +132,15 @@ module Wolf3DTest
   BUILDS = VBlank::Testing::CartridgeCache.new(File.expand_path("../../../.cache/builds", __dir__))
   Minitest.after_run { BUILDS.report }
 
-  # THE SMALLEST CARTRIDGE THAT IS STILL THIS GAME, for the two tests that build the whole
-  # thing rather than a floor of their own.
+  # THE CARTRIDGE OF THE SLICE THIS TEST CLASS PLAYS (`slice :floor_one`), for the tests that build a
+  # cartridge of the game rather than a floor of their own.
   #
-  # The build ships every episode your copy holds, which is right for playing and wrong here:
-  # on the registered release that is sixty floors, an 8MB cartridge and about a minute, and
-  # what these tests want to know is only that the wiring works. One floor is a few seconds and
-  # proves the same thing. The setting is handed to this build alone, so nothing another test is
-  # building at the same moment sees it.
-  def a_small_cartridge
-    BUILDS.cartridge(Wolf3D::GAME, console: :gba, settings: { floors: 1 })
+  # The whole build ships every episode your copy holds, which is right for playing and wrong here:
+  # on the registered release that is sixty floors, an 8MB cartridge and about a minute, and what
+  # these tests want to know is only that the wiring works. A slice is a few seconds and proves the
+  # same thing. The cache keys on the slice's settings as it does on the game's own, so nothing
+  # another test is building at the same moment sees them.
+  def sliced_cartridge
+    BUILDS.cartridge(sliced_game, console: :gba)
   end
 end

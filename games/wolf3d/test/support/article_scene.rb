@@ -6,7 +6,8 @@ module Wolf3DTest
   # of a whole build at FRAMES; films/whole_article.rb shows both.
   module ArticleScene
     # A build that can end the first episode holds its last floor, the tenth.
-    SETTINGS = { screen: "won", floors: 10 }.freeze
+    SLICE = :episode_one
+    SETTINGS = { screen: "won" }.freeze
     PRESS_FRAME = 60     # The summary has faded in
     FRAMES = 140         # ...and the first page after it
     TURN_FRAME = 200     # ...then the page turns

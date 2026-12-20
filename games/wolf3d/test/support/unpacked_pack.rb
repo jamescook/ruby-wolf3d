@@ -5,7 +5,7 @@ require "tmpdir"
 
 # A DATA PACK UNPACKED BY THE GAME ITSELF, held to what the Ruby readers work out while a trimmed
 # build is made: what test_floor_unpacking checks on the made-up release, and
-# e2e/test_whole_copies_unpack on both real copies.
+# whole/test_whole_copies_unpack on both real copies.
 module UnpackedPack
   Unpacking = Wolf3D::FloorUnpacking
   ThisFloor = Wolf3D::ThisFloor

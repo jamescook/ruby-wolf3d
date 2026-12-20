@@ -7,7 +7,8 @@ module Wolf3DTest
   # whole cycle of it.
   module WonScene
     # A build that can end the first episode holds its last floor, the tenth.
-    SETTINGS = { screen: "won", floors: 10 }.freeze
+    SLICE = :episode_one
+    SETTINGS = { screen: "won" }.freeze
 
     EpisodeEnd = Wolf3D::EpisodeEnd
     HOME_STEPS = EpisodeEnd::DRIFT_WAIT_STEPS

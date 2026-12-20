@@ -7,11 +7,13 @@ require_relative "test_helper"
 class TestWolf3DBuilds < Minitest::Test
   include Wolf3DTest
 
+  slice :floor_one
+
   # The console reads a cartridge's name out of a fixed place in the header, which is stamped
   # last — so reading it back also proves the build ran to completion. True whether or not a
   # copy of the game is here to build from.
   def test_the_game_lowers_to_a_valid_cartridge
-    rom = a_small_cartridge
+    rom = sliced_cartridge
     stamped = rom.buffer[ROM::HEADER_TITLE, ROM::TITLE_LENGTH].delete("\x00")
 
     assert_predicate rom.size, :positive?
@@ -25,15 +27,7 @@ end
 class TestWhichEpisodes < Minitest::Test
   include Wolf3DTest
 
-  def asking(**dials) = Wolf3D.pick_floors(**dials)
-
-  # THE COMMAND LINE STILL SPEAKS IN WOLF3D_*, and those become the build's settings — only the
-  # ones actually set, so a dial left empty takes the game's own default.
-  def test_the_environment_dials_become_the_builds_settings
-    env = { "WOLF3D_FLOORS" => "1", "WOLF3D_FROM" => "8", "WOLF3D_EPISODES" => "", "PATH" => "/bin" }
-
-    assert_equal({ from: "8", floors: "1" }, Wolf3D.settings_from(env))
-  end
+  def asking(**settings) = Wolf3D.pick_floors(**settings)
 
   def test_it_ships_every_episode_the_copy_holds_unless_told_otherwise
     real_copy
@@ -56,9 +50,9 @@ class TestWhichEpisodes < Minitest::Test
     assert_equal (0..19).to_a + (50..59).to_a, asking(episodes: "1-2,6")
   end
 
-  # ...and the floor dials still trim what the episodes picked, which is what makes the fastest
+  # ...and the floor settings still trim what the episodes picked, which is what makes the fastest
   # possible build and what measuring a LATER floor's cost needs.
-  def test_the_floor_dials_trim_the_episodes_that_were_picked
+  def test_the_floor_settings_trim_the_episodes_that_were_picked
     real_copy
 
     assert_equal [0], asking(floors: "1")
@@ -85,7 +79,7 @@ class TestWhichEpisodes < Minitest::Test
 end
 
 # WHERE THE PLAYER STARTS, moved to any empty cell of the first floor the cartridge holds — the
-# dial for measuring a far corner of a floor without walking there.
+# setting for measuring a far corner of a floor without walking there.
 class TestWhereToStart < Minitest::Test
   include Wolf3DTest
 

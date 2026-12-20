@@ -17,7 +17,7 @@
 #   ruby tools/play_shareware.rb --run-log run.jsonl writes what happened in play there, one JSON
 #                                                    line an event. tools/pilot_hot_spots.rb sums them
 #   ruby tools/play_shareware.rb --from 4            floor 4 alone, on a cartridge built to start there
-#   ruby tools/play_shareware.rb --armed chain_gun   starts with that gun (WOLF3D_ARMED's words)
+#   ruby tools/play_shareware.rb --armed chain_gun   starts with that gun (the armed setting's words)
 #   ruby tools/play_shareware.rb --ammo 99           starts with that many rounds
 #   ruby tools/play_shareware.rb --one-life          the run ends at the first death
 #
@@ -96,8 +96,9 @@ Dir.chdir(File.expand_path("..", __dir__))
 FileUtils.mkdir_p(File.dirname(options[:tape]))
 
 play = %w[bundle exec vblank run wolf3d.rb]
-seed = ["--set", "seed=#{options[:seed]}", *("music=on" if options[:music]),
-        *(["from=#{options[:from] - 1}", "floors=1"] if options[:from]),
+# A floor to start on is the slice floor_one with the floor counted from nought (`from`).
+seed = [*(["--slice", "floor_one"] if options[:from]), "--set", "seed=#{options[:seed]}", *("music=on" if options[:music]),
+        *(["from=#{options[:from] - 1}"] if options[:from]),
         *("armed=#{options[:armed]}" if options[:armed]), *("ammo=#{options[:ammo]}" if options[:ammo])]
 way = ["--on", options[:on]]
 run = play + ["--script", "tools/shareware_playthrough.rb"] + way

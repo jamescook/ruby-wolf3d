@@ -11,7 +11,7 @@ require_relative "../test/support/article_scene"
 require "stringio"
 
 scene = Wolf3DTest::ArticleScene
-program = Wolf3D::GAME.checked_program(err: StringIO.new, settings: scene::SETTINGS.merge(hold: "whole"))
+program = Wolf3D::GAME.slice(scene::SLICE).checked_program(err: StringIO.new, settings: scene::SETTINGS.merge(hold: "whole"))
 VBlank::Diagnostics::Film.make(ARGV.fetch(0),
                                sides: { Wolf3D.data.label => -> { VBlank::Playthroughs::LoweredGame.new(program, "interpreter") } },
                                parts: [1..scene::FILM_FRAMES],

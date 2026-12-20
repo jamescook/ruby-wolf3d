@@ -9,7 +9,8 @@
 #   rom.profile  the console running the finished cartridge, where each of its 228 scanlines
 #                a frame went. Nothing to do with this.
 #
-# Run it with `rake build:profile`. It leaves two files: the sampler's own dump, and the JSON
+# Run it with `rake build:profile`, or `rake build:profile OPTS=floor_one` to build one of the game's
+# slices (`vblank slices games/wolf3d/wolf3d.rb` lists them). It leaves two files: the sampler's own dump, and the JSON
 # that speedscope.app reads. Open https://speedscope.app and drag the JSON onto it.
 #
 # WHAT IS SAMPLED is the BUILD. Reading your copy of Wolfenstein and declaring the game happen
@@ -47,7 +48,7 @@ module ProfileBuild
     # a flame graph is drawn from — without it speedscope has nothing to show.
     StackProf.run(mode: :wall, raw: true, interval: INTERVAL, out: dump) do
       built = time_it do
-        Wolf3D.build_rom(out: StringIO.new, err: StringIO.new, settings: Wolf3D.settings_from(ENV))
+        Wolf3D::GAME.slice(*ARGV.map(&:to_sym)).build_rom(out: StringIO.new, err: StringIO.new)
       end
     end
 

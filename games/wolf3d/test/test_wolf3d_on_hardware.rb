@@ -8,6 +8,8 @@ require_relative "test_helper"
 class TestWolf3DOnHardware < Minitest::Test
   include Wolf3DTest
 
+  slice :floor_one
+
   # Read after the tear-free screen has a picture to show. This screen draws out of sight
   # and shows the page whole, so nothing at all is on screen until the first pass finishes
   # — and a pass of this view takes several frames. Before that the player sees the page
@@ -18,7 +20,7 @@ class TestWolf3DOnHardware < Minitest::Test
   FIRST_DRAWN_FRAME = 12
 
   def test_the_cartridge_boots_and_draws_something
-    rom = a_small_cartridge
+    rom = sliced_cartridge
     gba = Verifier.new(rom, frames: FIRST_DRAWN_FRAME)
 
     refute gba.all_black?, "the cartridge booted to a black screen"

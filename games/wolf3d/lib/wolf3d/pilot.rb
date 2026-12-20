@@ -66,7 +66,7 @@ module Wolf3D
     NAME_PRESSES = (TABLE_NAME.chars.flat_map { |letter| ([:up] * HighScores::ALPHABET.index(letter)) + [:right] } + [:a]).freeze
 
     # +maps+ are the floors of the copy, in the order they are played. +first_floor+ is the place in
-    # them of the cartridge's first floor, for a cartridge built to start later (WOLF3D_FROM): the game
+    # them of the cartridge's first floor, for a cartridge built to start later (the from setting): the game
     # counts its floors from the one it starts on. +difficulty+ is the row of the difficulty screen,
     # counted from nought. +log+ is told each floor that starts and each death. +run_log+, a RunLog, is
     # told everything that happens in play. +one_life+ ends the run at the first death, for trying one

@@ -44,7 +44,7 @@ end
   them once so the next reshuffle there moves one line, not a hundred.
 - `real_copy`, `real_shareware` — the real copies of Wolfenstein the suite requires, through
   VBlank's `original_copy`: nothing set stops the test with what to set.
-- `a_small_cartridge` — the whole game built with the setting `floors: 1`, for the tests that
+- `sliced_cartridge` — the cartridge of the slice a test class plays (`slice :floor_one`, then `sliced_game`), for the tests that
   build the whole game, kept in VBlank's `CartridgeCache` under `.cache/builds` and built again
   only when the game, the copy or the framework changes.
 
@@ -71,8 +71,8 @@ Every test shares the process with others running on other cores, so nothing a t
 reach past itself:
 
 - **Never change `ENV`.** It is the whole process's. Hand a build its settings instead —
-  `Wolf3D.build_rom(settings: { episodes: "2" })`, or `GAME.program(settings: …)` — which reach
-  that one build and nothing else; the names are the keys of `Wolf3D::DIALS`. Hand
+  `sliced_game.program(settings: { start: "3,4,north" })`, or `whole_game.program(settings: …)` — which reach
+  that one build and nothing else; the names are the settings `wolf3d.rb` reads. Hand
   `GameData.locate` an `env:` hash of its own.
 - **Never swap a constant** to build something a different way. Pass the setting in —
   `FirstPerson.new(pacing: :by_the_frame)` is the worked example.
@@ -146,7 +146,7 @@ the console, so anything that has to keep real time — a fizzle, a flash, a doo
 ## Hardware API
 
 The `Verifier`'s API is in VBlank's `.claude/testing/emulator.md`. Here the cartridge is
-`a_small_cartridge`.
+`sliced_cartridge`.
 
 `frames:` is how far it runs before you read. **This game needs more of them than a small
 program does**: the tear-free screen shows nothing until the first pass finishes, and a pass
@@ -171,7 +171,7 @@ with a comment saying it has moved before and to re-measure it rather than suspe
   block. See `test_lives.rb`.
 
 - **The real game**, for the two tests that check the whole wiring:
-  `a_small_cartridge`. The cache builds it with no report, so nothing prints into the test output.
+  `sliced_cartridge`. The cache builds it with no report, so nothing prints into the test output.
 
 Note `VBlank.game(...)` hands back a game whose `.program` is the IR; `VBlank.build(...)`
 hands back a finished ROM. Tests that read pixels off the oracle want the first.
@@ -191,7 +191,7 @@ the tests with it.
 ## Errors the builder reads
 
 Assert the *friendly error* a misuse raises — its class and a key phrase, not the exact
-wording, which is free to improve. `WOLF3D_EPISODES` asking for an episode this copy does not
+wording, which is free to improve. The episodes setting asking for an episode this copy does not
 have is the worked example.
 
 ## Gotchas
@@ -199,4 +199,14 @@ have is the worked example.
 - Don't name a test helper `run` — it shadows `Minitest::Test#run`.
 - `rake test` runs everything; a single file is `rake test TEST=games/wolf3d/test/the_file.rb`.
 - Building is the slow part. Memoize a cartridge built in a test class, and reach for
-  `a_small_cartridge` rather than shipping every floor to prove one thing.
+  `sliced_cartridge` rather than shipping every floor to prove one thing.
+
+## A slice by default, the whole game only where a test needs it
+
+A test class that plays part of the game names it: `slice :floor_one`, then `sliced_game` is that
+slice (`SLICES` in `wolf3d.rb`), shared by every test of the class, and `sliced_cartridge` is its
+cartridge. A test that needs the whole game is in `games/wolf3d/test/whole/`, says `whole_game`,
+and plays `whole_game` (the whole build, held against a trimmed one, the shell, both real copies
+unpacked). `rake test` leaves `test/whole/` out and `rake test:whole` plays it, minutes, after a
+change to an unpacking. Most tests build neither: they build a floor of their own from the
+made-up release (`Fixture::Release`), which is cheaper than any slice.

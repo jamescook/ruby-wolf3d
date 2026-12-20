@@ -31,4 +31,4 @@ test/test_wolf3d_on_hardware.rb
 
 # The game a player can be given: the shell, with none of the original in it, unpacks their copy and
 # plays as the game built from it does. Nothing else builds the shell, so without this the two drift.
-test/test_shell.rb
+test/whole/test_shell.rb

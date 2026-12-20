@@ -176,15 +176,19 @@ The game has three layers, and they load in that order (see `games/wolf3d/lib/wo
 - `saved_games.rb`, `high_scores.rb` — what lasts on the cartridge, which the menus reach. `small_letters.rb` — words drawn a letter at a time. `victory_march.rb`, `episode_end.rb`, `end_article.rb`, `floor_records.rb` — how an episode ends. `menus.rb`, `title.rb`, `map_view.rb`, `palette_view.rb`, `art_view.rb` — the screens
   around the game.
 - `pilot.rb` — a player made of Ruby, not on the cartridge, which `games/wolf3d/tools/play_shareware.rb` runs.
-- `games/wolf3d/lib/wolf3d.rb` — the dials (`WOLF3D_EPISODES`, `WOLF3D_FLOORS`, `WOLF3D_FROM`,
-  `WOLF3D_START`, `WOLF3D_ARMED`, `WOLF3D_SCREEN`, `WOLF3D_SEED`, `WOLF3D_MUSIC`) and `GAME`, the one `VBlank.game` block.
+- `games/wolf3d/lib/wolf3d.rb` — the settings the build reads (`episodes`, `from`, `floors`, `start`, `armed`,
+  `ammo`, `screen`, `seed`, `music`, `hold`), `SLICES`, the parts of the game a build can be made of, and `GAME`, the
+  one `VBlank.game` block.
 
 ### Key patterns
 
-- **The dials are for measuring, not for playing.** A cartridge boots on the first floor it
-  holds, so the only way to read what a later floor costs is to build one that starts there.
-  `WOLF3D_FLOORS=1` is the fastest build there is and is what you want while changing
-  something else.
+- **A slice is for working on the game, not for playing it.** A cartridge boots on the first floor it
+  holds, so the only way to read what a later floor costs is to build one that starts there. Nothing
+  builds part of the game but a slice (`SLICES` in `wolf3d.rb`; `vblank slices games/wolf3d/wolf3d.rb`
+  lists them): `--slice floor_one` is the fastest build there is and is what you want while changing
+  something else, and `--slice boss_floor` stands you beside the first episode's boss. A slice is a set of
+  the settings above, so `--set from=3` moves a slice to another floor. There are no `WOLF3D_*`
+  environment variables for any of it.
 - **The screen is `screen :bitmap, tear_free: true`** and has to be: a first-person view
   repaints every pixel and costs more than a frame holds, so on a screen the display reads
   while the game is still drawing it the player watches the picture arrive.
@@ -232,7 +236,7 @@ compression, or what a pushwall is. That teaching is the point.
 ### Writing text the player reads — use the `simple-english` skill
 
 When you write or change a message the player or the builder reads — what the cartridge says
-when it cannot find your copy of the game, what an argument error says about `WOLF3D_EPISODES`
+when it cannot find your copy of the game, what an argument error says about the episodes setting
 — run the text through the `simple-english` skill (ASD-STE100). Short sentences, one idea
 each. Use one word for one meaning. Put the condition before the command. Say what happened,
 then what to do about it, early. Prefer `can`, `will`, and `must`; do not use `should`,

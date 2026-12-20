@@ -14,7 +14,8 @@ module Wolf3DTest
     STILL_FRAMES = 20
     WALK_FRAMES = 180
     RUN_FRAMES = 90
-    CARTRIDGE_SETTINGS = { floors: 1, screen: "playing" }.freeze
+    CARTRIDGE_SLICE = :floor_one
+    CARTRIDGE_SETTINGS = { screen: "playing" }.freeze
 
     def self.walk_ends = STILL_FRAMES + WALK_FRAMES
     def self.run_ends = walk_ends + RUN_FRAMES

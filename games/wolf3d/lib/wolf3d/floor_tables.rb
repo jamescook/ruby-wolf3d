@@ -194,7 +194,7 @@ module Wolf3D
         slot_table(FLOOR_VALUES.fetch(what))[index]
       end
 
-      # Not known while building, but for a first floor's start moved by WOLF3D_START, which the
+      # Not known while building, but for a first floor's start moved by the start setting, which the
       # build set itself (Floors#start_moved?).
       def floor_value_while_building(what, n, &baked) = moved_start?(what, n) ? baked.call(n) : nil
 

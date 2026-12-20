@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "test_helper"
+require_relative "../test_helper"
 require "vblank/live"
 
 # THE GAME WITH NONE OF THE ORIGINAL IN IT PLAYS AS THE SAME GAME BUILT FROM YOUR COPY, held before
@@ -16,15 +16,17 @@ require "vblank/live"
 class TestShell < Minitest::Test
   include Wolf3DTest
 
+  whole_game
+
   # The presses `rake shell:check` plays (the Rakefile says how it was recorded).
-  TAPE_FILE = File.expand_path("../shell-check--shareware-floor-1.tape", __dir__)
+  TAPE_FILE = File.expand_path("../../shell-check--shareware-floor-1.tape", __dir__)
 
   def test_shell_plays_as_all_in_one_build
     said = []
-    check = VBlank::Live::ShellCheck.new(Wolf3D::GAME, tape: VBlank::Playthroughs::Tape.read(TAPE_FILE),
+    check = VBlank::Live::ShellCheck.new(whole_game, tape: VBlank::Playthroughs::Tape.read(TAPE_FILE),
                                                        say: ->(line) { said << line })
     check.run
 
-    assert_equal "The shell of #{Wolf3D::GAME.title} plays as its all-in-one build does", said.last
+    assert_equal "The shell of #{whole_game.title} plays as its all-in-one build does", said.last
   end
 end

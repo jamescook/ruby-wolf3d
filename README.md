@@ -143,36 +143,36 @@ north end of the map, and there is a second, secret one that takes you to the hi
 
 ## How much of the game the cartridge holds
 
-All six episodes, by default. Say otherwise when you are building over and over:
+All six episodes, by default. Build a part of it when you are building over and over, with a slice:
 
 ```sh
-WOLF3D_EPISODES=1     ruby games/wolf3d/wolf3d.rb    # just the first
-WOLF3D_EPISODES=1,3   ruby games/wolf3d/wolf3d.rb    # the first and the third
-WOLF3D_EPISODES=2-4   ruby games/wolf3d/wolf3d.rb    # the second to the fourth
+vblank slices games/wolf3d/wolf3d.rb                         # the parts there are
+vblank build games/wolf3d/wolf3d.rb --slice episode_one      # just the first episode
+vblank run games/wolf3d/wolf3d.rb --slice floor_one          # its first floor, the fastest build there is
+vblank run games/wolf3d/wolf3d.rb --slice boss_floor         # three cells from Hans Grosse, with the chain gun
 ```
+
+The slices are `floor_one`, `episode_one`, `two_episodes` and `boss_floor`. A slice is for working on
+the game, not for playing it: its cartridge stops where its floors end. They are the only way to build
+part of the game, and the environment is not read for it.
 
 **Nothing about it reaches the frame rate** — it is ROM and build time and nothing else. Each
 floor adds its map, its blocking, its doors, its walls that move, its guards and everything lying
-on it, and none of that is work the game does while you play. Measured on the registered release:
+on it, and none of that is work the game does while you play. Measured on the registered
+release:
 
 | | ROM | build |
 |---|---|---|
 | all six episodes | 16MB | about half a minute |
 | one episode | 8MB | about a quarter of a minute |
 
-There are two smaller dials underneath, for measuring rather than for playing. `WOLF3D_FLOORS=N`
-keeps only the first N floors of whatever the episodes picked — `WOLF3D_FLOORS=1` is the fastest
-build there is, which is what you want while changing something else. `WOLF3D_FROM=N` skips the
-first N, because a cartridge boots on the first floor it holds and the only way to read what a
-*later* floor costs is to build one that starts there:
+A slice is a set of the game's own settings, and `--set` moves it: `episodes`, `from`, `floors`, `start`,
+`armed`, `ammo` and `screen`. A cartridge boots on the first floor it holds, and the only way to read
+what a *later* floor costs is to build one that starts there:
 
 ```sh
-bundle exec vblank profile games/wolf3d/wolf3d.rb --set from=1 --set floors=1
+bundle exec vblank profile games/wolf3d/wolf3d.rb --set episodes=1 --set from=1 --set floors=1
 ```
-
-The profiler takes the dials as `--set` settings, named without the `WOLF3D_`: `episodes`,
-`from`, `floors`, `start`, `armed`, `ammo` and `screen`. `ruby games/wolf3d/wolf3d.rb` and `rake build` read
-them from the environment as above.
 
 Floors differ enormously in what stands on them — the second floor of episode one carries three
 times the guards and three times the scenery of the first — so "what does a frame cost" has no
@@ -210,8 +210,8 @@ title, the credits, round again — that any button breaks out of into the menu.
 | Screen | How you reach it |
 |---|---|
 | The rating box | at boot |
-| The title screen | wait 5 seconds, or `WOLF3D_SCREEN=title` |
-| The credits | wait 20 seconds, or `WOLF3D_SCREEN=credits` |
+| The title screen | wait 5 seconds, or `--set screen=title` |
+| The credits | wait 20 seconds, or `--set screen=credits` |
 | The main menu | any button, from any of those |
 | The episode list | NEW GAME — on a cartridge holding more than one episode |
 | The difficulty screen | NEW GAME, then an episode |
@@ -222,7 +222,7 @@ Two of those are slow to reach, so the cartridge can be told to boot on any of t
 measuring dial, not a way to play:
 
 ```sh
-WOLF3D_SCREEN=credits ruby games/wolf3d/wolf3d.rb
+vblank run games/wolf3d/wolf3d.rb --set screen=credits
 ```
 
 The names are `notice`, `title`, `credits`, `menu`, `episodes`, `difficulty`, `playing`, `load`, `scores` and `won`.
@@ -238,7 +238,7 @@ go — so the emptiest are taken and the writing is untouched. It moves two pixe
 because the double-buffered screen holds two pixels in each of its places and will not take one.
 
 **The episode list shows what the cartridge holds.** A default build has all six, so all of them
-are pickable; a build trimmed with `WOLF3D_EPISODES` shows the rest greyed out. A cartridge
+are pickable; a slice of fewer episodes shows the rest greyed out. A cartridge
 holding only one episode does not ask at all — a list with one pickable row is a question with
 one answer — so NEW GAME goes straight to the difficulty screen.
 

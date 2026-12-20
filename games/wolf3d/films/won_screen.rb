@@ -12,7 +12,7 @@ require_relative "../test/support/won_scene"
 require "stringio"
 
 scene = Wolf3DTest::WonScene
-program = Wolf3D::GAME.checked_program(err: StringIO.new, settings: scene::SETTINGS)
+program = Wolf3D::GAME.slice(scene::SLICE).checked_program(err: StringIO.new, settings: scene::SETTINGS)
 VBlank::Diagnostics::Film.make(ARGV.fetch(0),
                                sides: { Wolf3D.data.label => -> { VBlank::Playthroughs::LoweredGame.new(program, "interpreter") } },
                                parts: [1..scene::CYCLE_FRAMES],

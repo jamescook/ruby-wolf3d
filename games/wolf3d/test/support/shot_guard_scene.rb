@@ -4,17 +4,17 @@ module Wolf3DTest
   # THE FIRST FLOOR'S FIRST GUARD SHOT, which is most of what the game sounds like at once: the
   # player is put down two cells south of him, facing him, and fires a press every few frames until
   # he falls, his shout, his gun and his scream over the pistol and the floor's song.
-  # e2e/test_whole_builds.rb holds a whole build's sound to a trimmed one's here, and
+  # whole/test_whole_builds.rb holds a whole build's sound to a trimmed one's here, and
   # films/whole_sounds.rb plays both.
   module ShotGuardScene
     STANDING_FRAMES = 59
     FRAMES = 220
 
     # The settings that put the player there, on the first floor of +level+ (a Level), the first
-    # floor of the copy in use.
+    # floor of the copy in use. The build is cut to that floor (the slice floor_one).
     def self.settings(level)
       guard = first_guard_with_room_south(level)
-      { floors: 1, screen: "playing", start: "#{guard.x},#{guard.y + 2},north" }
+      { screen: "playing", start: "#{guard.x},#{guard.y + 2},north" }
     end
 
     # The buttons down on +frame+, counted from one.

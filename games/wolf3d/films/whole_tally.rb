@@ -11,8 +11,8 @@ require_relative "../test/support/lift_scene"
 require "stringio"
 
 scene = Wolf3DTest::LiftScene
-program = Wolf3D::GAME.checked_program(err: StringIO.new,
-                                       settings: { floors: 1, screen: "playing", hold: "whole", start: scene.start })
+program = Wolf3D::GAME.slice(:floor_one).checked_program(err: StringIO.new,
+                                                        settings: { screen: "playing", hold: "whole", start: scene.start })
 VBlank::Diagnostics::Film.make(ARGV.fetch(0),
                                sides: { Wolf3D.data.label => -> { VBlank::Playthroughs::LoweredGame.new(program, "interpreter") } },
                                parts: [scene::PULL_FRAME..scene::FILM_FRAMES],
