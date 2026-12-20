@@ -43,8 +43,8 @@ module Wolf3D
     # (#step_drift).
     BJ_X = 8                 # VWB_DrawPic (8, 4, L_BJWINSPIC)
     BJ_Y = 4
-    YOU_WIN_X = 18 * 8       # Write (18, 2, STR_YOUWIN)
-    YOU_WIN_Y = 2 * 8
+    WIN_BANNER_X = 18 * 8       # Write (18, 2, STR_YOUWIN)
+    WIN_BANNER_Y = 2 * 8
     TOTAL_TIME_X = 14 * 8    # Write (TIMEX, TIMEY - 2, STR_TOTALTIME)
     TOTAL_TIME_Y = 6 * 8
     # The time is two pictures of digits, a colon and two more, at TIMEY. The first digit is at
@@ -227,7 +227,7 @@ module Wolf3D
       @b.inside 0, 0, @screen.screen_w, @screen.bar_top do
         @b.clear_screen colour
         @b.blit :menu_bj_wins, drift_x(BJ_X), drift_y(BJ_Y)
-        @lettering.write YOU_WIN, drift_x(YOU_WIN_X), drift_y(YOU_WIN_Y)
+        @lettering.write YOU_WIN, drift_x(WIN_BANNER_X), drift_y(WIN_BANNER_Y)
         @lettering.write TOTAL_TIME, drift_x(TOTAL_TIME_X), drift_y(TOTAL_TIME_Y)
         draw_time
         @lettering.write AVERAGES, drift_x(AVERAGES_X), drift_y(AVERAGES_Y)

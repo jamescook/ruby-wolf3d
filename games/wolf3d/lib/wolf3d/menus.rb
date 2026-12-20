@@ -153,7 +153,7 @@ module Wolf3D
     ORIGINAL_SLOT_PLATE_X = 60
     ORIGINAL_HOW_TOUGH = [70, 68].freeze
     ORIGINAL_PORTRAIT = [235, 107].freeze
-    ORIGINAL_WHICH_EPISODE_Y = 2
+    ORIGINAL_EPISODE_HEADING_Y = 2
 
     # WHAT THE MAIN MENU SAYS, and two of its five rows say something else once a game is on —
     # which is exactly what the original does with its pause menu. It does not open a second
@@ -734,7 +734,7 @@ module Wolf3D
       at, y = rows_for(:episodes, EPISODE_NAMES, under: below_heading)
       @b.scene(:episode_menu) do
         draw_background
-        @b.draw_text WHICH_EPISODE, :center, original_places? ? ORIGINAL_WHICH_EPISODE_Y : HEADING_Y, colour(TEXT),
+        @b.draw_text WHICH_EPISODE, :center, original_places? ? ORIGINAL_EPISODE_HEADING_Y : HEADING_Y, colour(TEXT),
                      font: HEADING
         picked = draw_rows(:episodes, at, y) do |m|
           EPISODE_NAMES.each_with_index do |name, n|
