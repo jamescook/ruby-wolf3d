@@ -285,14 +285,15 @@ module Wolf3D
     # What a field shows now, read as the game plays: the player's figures, the goes left and the
     # weapon in hand. Written as reads on the parts, not handed over as numbers while building,
     # because a number handed over is only the number it was then.
-    def shown(name)
+    def read_field(name)
       case name
       when :score then @player.score
       when :lives then @lives.left
       when :health then @player.health
       when :ammo then @player.ammo
       when :keys then @player.keys
-      else @weapons.in_hand
+      when :weapon then @weapons.in_hand
+      else raise ArgumentError, "The bar has no field called #{name}. Its fields are #{FIELD_NAMES.join(', ')}."
       end
     end
 
@@ -302,7 +303,7 @@ module Wolf3D
     def notice_change
       @changed = 0
       @remembered.each do |name, last|
-        value = shown(name)
+        value = read_field(name)
         if value != last
           @parts[name] ? @parts[name].changed : @changed = 1
           @remembered[name] = value
@@ -460,7 +461,7 @@ module Wolf3D
     def draw_figure(field)
       return draw_figure_in_numerals(field) if @art
 
-      @b.draw_number shown(field.name), centred(field, field.digits * font.cell_w),
+      @b.draw_number read_field(field.name), centred(field, field.digits * font.cell_w),
                      @top + FIGURE_ROW, colour(FIGURE), digits: field.digits, font: FONT
     end
 
@@ -470,7 +471,7 @@ module Wolf3D
     # as the original's LatchNumber draws N_BLANKPIC (wolf4sdl: wl_agent.cpp, LatchNumber).
     def draw_figure_in_numerals(field)
       x, y = place(field, centred(field, field.digits * @art.digit_width), FIGURE_ROW)
-      @b.draw_number shown(field.name), x, y, digits: field.digits, font: NUMERALS_FONT
+      @b.draw_number read_field(field.name), x, y, digits: field.digits, font: NUMERALS_FONT
     end
 
     # The bar's numerals as a font: the row of them cut into its eleven pictures, the blank first
@@ -561,7 +562,7 @@ module Wolf3D
     def draw_face(field)
       return unless @art
 
-      @face = ((shown(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
+      @face = ((read_field(:health) * BANDS) / (FirstPerson::START_HEALTH + 1))
       @face = BANDS - 1 - @face
       @face = @face.clamp(0, BANDS - 1)
       # The three looks of a band sit together in the row, so a band is three pictures along —
@@ -589,7 +590,7 @@ module Wolf3D
       return unless @art
 
       groups = @art.weapon_width / WEAPON_GROUP
-      @gun = shown(:weapon) * groups
+      @gun = read_field(:weapon) * groups
       x, top = place(field, at(field), (@height - @art.weapon_height) / 2)
       groups.times do |g|
         draw_from_strip(:_bar_weapon, @gun + g, x + (g * WEAPON_GROUP), top)
@@ -602,7 +603,7 @@ module Wolf3D
     def draw_keys(field)
       return draw_key_blocks(field) unless @art
 
-      keys = shown(:keys)
+      keys = read_field(:keys)
       x, top = place(field, at(field), (@height - (METALS.length * @art.key_height)) / 2)
 
       METALS.each_key.with_index do |name, n|
@@ -615,7 +616,7 @@ module Wolf3D
     # What the bar showed before there was any art: two blocks side by side, drawn dark, and
     # the one you are carrying painted over in its own metal.
     def draw_key_blocks(field)
-      keys = shown(:keys)
+      keys = read_field(:keys)
       wide = (METALS.length * KEY_W) + ((METALS.length - 1) * KEY_GAP)
       left = centred(field, wide)
       y = @top + FIGURE_ROW - 2
