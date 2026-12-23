@@ -24,25 +24,17 @@ you, how the tally screen scores. Memory is confident and wrong about this game.
 
 ## The framework's pin
 
-`vblank` and `ruby-gba-emulator` both come from git, as one git source (see the `Gemfile`), and
-the game builds and tests against the revision `Gemfile.lock` names. Bundler takes that revision
-from the VBlank checkout beside this one, not from GitHub: `bundle config --local local.vblank
-../vblank`, set once on each machine and never committed. So a VBlank commit is ready to pin the
-moment it is in that checkout, without waiting for it to be pushed. That checkout is never edited
+`vblank`, `ruby-gba-emulator` and `ruby-snes-emulator` come from one git source, pinned to a commit
+by `VBLANK_PIN` in the `Gemfile`. The game builds and tests against that commit, and another
+commit in the VBlank checkout beside this one changes nothing here. The source is that sibling
+checkout when there is one, so a pinned commit need not be pushed; a clone with none beside it
+fetches the pin from GitHub.
+
+**To move the pin**, edit `VBLANK_PIN` and run `bundle install`. **To try a checkout as it
+stands**, set `WOLF3D_VBLANK` to its folder: the game then runs against that, with a lock of its
+own (`Gemfile.checkout.lock`), and the pin's lock is left as it was. Run `rake compile_emulator`
+in that checkout once, and again after changing Ruby version. VBlank's checkout is never edited
 from here.
-
-**A git gem does not move on its own.** `bundle install` keeps whatever revision the lock
-names; to pick up new framework commits, **name both gems**:
-
-```bash
-bundle update vblank ruby-gba-emulator
-```
-
-Naming only one of them does nothing, and says so in a way that reads like success —
-`Bundler attempted to update vblank but its version stayed the same`, then `Bundle updated!`,
-with the revision in `Gemfile.lock` unchanged. The two gems share one git source, and bundler
-will not move a shared source while a gem in it is still pinned. Name both and the source
-moves, so they can never end up on different revisions.
 
 ## Emulator & integration tests
 
