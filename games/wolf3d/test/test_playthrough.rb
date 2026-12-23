@@ -181,7 +181,7 @@ class TestPlaythrough < Minitest::Test
     assert_equal 0, run[:floor]
   end
 
-  # --- what it refuses, while the cartridge is built ---
+  # --- what it refuses, as the game plays ---
 
   def test_a_reason_it_does_not_know_is_refused
     error = refused { |play| play.start(:continue) }
@@ -295,20 +295,20 @@ class TestPlaythrough < Minitest::Test
 
   def way_out_level = @way_out_level ||= super(lever: true)
 
-# The error the game stops with when +asking+ is what it asks of the playthrough. The checks are
-# in the game loop, so the cartridge builds and the game stops on the first pass that asks.
-def refused(count: 1, &asking)
-  floors = empty_floors(count)
-  program = VBlank.game("PLAY", consoles: %i[gba]) do
-    screen :bitmap
-    lasting = Wolf3D::LastingState.new(build: self)
-    player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
-    play = Playthrough.new(build: self, floors: floors, player: player, world: CountingWorld.new(self), lasting: lasting)
-    lasting.keep_in(save_data(:game, copies: 1))
-    game_loop { asking.call(play) }
-  end.program
-  assert_raises(Reference::ProgramError) { Reference.new.run(program, frames: 3) }
-end
+  # The error the game stops with when +asking+ is what it asks of the playthrough. The checks are
+  # in the game loop, so the cartridge builds and the game stops on the first pass that asks.
+  def refused(count: 1, &asking)
+    floors = empty_floors(count)
+    program = VBlank.game("PLAY", consoles: %i[gba]) do
+      screen :bitmap
+      lasting = Wolf3D::LastingState.new(build: self)
+      player = Wolf3D::Player.declare(build: self, lasting: lasting, x: 8.5, y: 8.5, angle: 0)
+      play = Playthrough.new(build: self, floors: floors, player: player, world: CountingWorld.new(self), lasting: lasting)
+      lasting.keep_in(save_data(:game, copies: 1))
+      game_loop { asking.call(play) }
+    end.program
+    assert_raises(Reference::ProgramError) { Reference.new.run(program, frames: 3) }
+  end
 
   EPISODE = Wolf3D::Floors::PER_EPISODE
 

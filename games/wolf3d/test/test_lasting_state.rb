@@ -131,7 +131,7 @@ class TestLastingState < Minitest::Test
       lasting.keep_in(build.save_data(:two, copies: 1))
     end
 
-    assert_match(/already/, error.message)
+    assert_match(/given to save_data :one already/, error.message)
   end
 
   private
