@@ -9,7 +9,10 @@ module Wolf3D
   # with no keyboard has nothing to type on. What a slot holds is read straight out of the save, so a
   # label can never disagree with what loading it would give you.
   class SavedGames
-    game_variables :slot, saved: false
+    # What the slot list shows is read out of the save every pass (refresh_labels), so no save
+    # needs to keep it: `saved: false` says so for the three lists.
+    game_variables :slot, labels: :saved_games_labels, episodes: :saved_games_episodes, numbers: :saved_games_numbers,
+                   saved: false
 
     # SEVEN, WHERE THE ORIGINAL HAS TEN, and it is the console's limit. The busiest floor decides how
     # big a save is, every save is kept twice so a power cut cannot lose it, and each of the two
@@ -35,22 +38,12 @@ module Wolf3D
       # out what is not there.
       left_out = LastingState::LEFT_OUT.keys
       left_out -= [:random_numbers] if floors.no_floor_has?(:guards)
-      # What the slot list shows is read out of the save every pass (refresh_labels), so no save
-      # needs to keep it.
-      left_out += %i[saved_games_labels saved_games_episodes saved_games_numbers]
       @b.saves_keep_everything except: left_out
       @episode_of = @b.table :save_episode, floors.map { |f| (f.index / Floors::PER_EPISODE) + 1 }, width: :byte
       @number_of = @b.table :save_floor_number, floors.map { |f| (f.index % Floors::PER_EPISODE) + 1 }, width: :byte
-      # Declared with their own names, because the compiler names a list by the path it is reached
-      # by and the left-out names above must not depend on that.
-      @labels = @b.list(:saved_games_labels, capacity: SLOTS)
-      @episodes = @b.list(:saved_games_episodes, capacity: SLOTS)
-      @numbers = @b.list(:saved_games_numbers, capacity: SLOTS)
-      SLOTS.times do
-        @labels << 0
-        @episodes << 0
-        @numbers << 0
-      end
+      @labels = Array.new(SLOTS, 0)
+      @episodes = Array.new(SLOTS, 0)
+      @numbers = Array.new(SLOTS, 0)
       @slot = 0
     end
 
