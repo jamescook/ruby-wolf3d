@@ -94,8 +94,13 @@ module Wolf3D
       @recordings = recordings || Recordings::Baked.new(build)
       @settings = settings
       @kinds = kinds
+      @on_driver = Sounds.driven?(build)
       declare
     end
+
+    # Whether +build+ keeps its sound with VBlank's sound driver: the Advance's cartridge does, and a
+    # program built for a computer or a cartridge for another console keeps time as it always did.
+    def self.driven?(build) = build.built_for?(:gba) && !build.built_for_computer?
 
     # WHERE AN ADLIB EFFECT SITS IN THE LIST, for a table to hold. One this copy does not hold lands
     # past the end, and a number naming no effect plays nothing.
@@ -205,9 +210,12 @@ module Wolf3D
     # #declare_voices.
     WANTED = [DOOR_OPENS, DOOR_SHUTS, SECRET_WALL, LEVEL_DONE].freeze
 
-    # At this tempo, and the twenty-four ticks to a beat a Score has unless it says otherwise, a
-    # tick is one frame.
+    # At this tempo, and the twenty-four ticks to a beat a Score has unless it says otherwise, there
+    # are sixty ticks a second, so a note that is so many ticks long lasts its recording's length.
     FRAME_TICKS = 150
+
+    # The frames the Advance draws a second, which is when its sound driver wakes (#turn_sound_on).
+    SOUND_WAKES_PER_SECOND = Rational(16_777_216, 280_896)
 
     # The loudest a part can play, which is the level a sample plays at unless told otherwise, so
     # a gun is no quieter for being an effect.
@@ -222,10 +230,20 @@ module Wolf3D
       @recordings.select_held_sounds(WANTED.uniq).each do |chunk|
         @clips[chunk] = @recordings.declare_sound_sample(:"sound_#{chunk}", chunk)
       end
-      @b.enable_sound if @adlib_effects.nil? && @recordings.select_held_sounds(GUNS + DEATH_SCREAMS + voices_wanted).any?
+      turn_sound_on if @adlib_effects.nil? && @recordings.select_held_sounds(GUNS + DEATH_SCREAMS + voices_wanted).any?
       declare_guns
       declare_screams
       declare_voices
+    end
+
+    # Turns sound on. On the Advance's cartridge the sound driver keeps it, waking once a frame at
+    # the rate the screen is drawn: 16,777,216 cycles a second, 280,896 to a frame. Effects and songs
+    # are asked plainly, so on the driver one starts at the first wake after the pass that asks.
+    # `this_frame: true` would start it at the call, and that costs frames in a fight. Must run
+    # before the first effect or song is declared.
+    def turn_sound_on
+      @b.enable_sound
+      @b.sound_driver interrupts_per_second: SOUND_WAKES_PER_SECOND if @on_driver
     end
 
     # THE CHIP HAS ONE VOICE FOR THESE, so a group is what they are: one at a time, and a sound of at
@@ -243,7 +261,7 @@ module Wolf3D
       return if held.empty?
 
       @adlib_number = held.keys.each_with_index.to_h
-      @b.enable_sound
+      turn_sound_on
       @adlib_effects = @b.sound_effects :adlib, held.values.map { |number| adlib_score(number) }
       @adlib_frames = @recordings.declare_adlib_frames_table(:adlib_frames, held.values)
       @adlib_priorities = @recordings.declare_adlib_priorities_table(:adlib_priorities, held.values)
@@ -313,8 +331,8 @@ module Wolf3D
     # A GROUP OF SOUND EFFECTS IS THAT CHANNEL: its effects play one at a time, and at equal
     # priority the one asked for last wins. An effect is a Score, and a Score plays notes, so each
     # recording becomes an instrument and each shot one note at the recording's own pitch, long
-    # enough to let it run out. An effect also starts a frame after it is asked for, which nobody
-    # hears under a pass of several frames.
+    # enough to let it run out. An effect also starts after the call that asks for it, at the end of
+    # the pass or a frame later, which nobody hears under a pass of several frames.
     #
     # THE PLAYER'S SHOT NOW OUTRANKS A GUARD'S SHOUT when the mixer runs out of voices, because the
     # game's samples rank below every effect. That is right for a game whose original keeps a
@@ -343,7 +361,7 @@ module Wolf3D
     # by ear: the cut-off is not heard.
     #
     # A SCREAM NOW OUTRANKS A GUARD'S SHOUT OR SHOT when the mixer runs out of voices, because the
-    # game's samples rank below every effect. It also starts a frame after it is asked for.
+    # game's samples rank below every effect. It also starts after the call, as a shot does.
     def declare_screams
       @scream_chunks = @recordings.select_held_sounds(DEATH_SCREAMS)
       return if @scream_chunks.empty?
