@@ -38,8 +38,8 @@ module Wolf3D
     # EACH EFFECT'S ROOM_SAMPLES, in samples: how long it runs through the chip, its fade included, counted
     # off the copies with AdlibEffectPlayer (the original's source does not say; both releases keep the same
     # effects). Spear keeps other effects and will want a list of its own.
-    ROOM_SAMPLES = [429, 2478, 5884, 4572, 3275, 8216, 3223, 7963, 8064, 6057, 11_107, 14_099, 16_038, 3078, 12_186,
-            11_255, 8529, 8977, 9633].freeze
+    ROOM_SAMPLES = [429, 2495, 5876, 4572, 3148, 8216, 3212, 7962, 8064, 6060, 11_107, 14_099, 16_028, 3078, 12_288,
+            11_313, 8531, 8977, 9576].freeze
     EFFECTS = ROOM_SAMPLES.length
 
     # Where each effect's room starts in adlib_samples.

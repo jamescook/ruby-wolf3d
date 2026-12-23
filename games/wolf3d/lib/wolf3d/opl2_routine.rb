@@ -27,15 +27,20 @@ module Wolf3D
       # levels, and which of the four waves it plays.
       :level, :key_scale, :attack, :decay, :sustain, :release, :wave,
       # Worked out from the pitch and the settings by #retune, so #step does not work them out each
-      # sample: how far the phase moves a sample, how fast the attack rises, how fast decay and
+      # sample: how far the phase moves a sample, the chip's rate of the attack, how fast decay and
       # release fall, and how much quieter the key makes the operator.
-      :step, :rise, :decay_fall, :release_fall, :scale_loss,
-      # The envelope as it moves (#move_envelope): its stage, how quiet it is now, and how far the
-      # attack has gone.
-      :stage, :loss, :risen,
+      :step, :attack_rate, :decay_fall, :release_fall, :scale_loss,
+      # The envelope as it moves (#move_envelope): its stage and how quiet it is now.
+      :stage, :loss,
+      # Where an attack is in the chip's own count (#rise): the share of a chip sample not yet
+      # stepped, the samples stepped since the key went down, and the chip's slower timer.
+      :native_clock, :chip_samples, :chip_timer,
       # Where the operator is in its wave.
       :phase
     )
+
+    # OPL2::ATTACK_STEP_SHIFTS in one row, four for each of a rate's low two bits.
+    ATTACK_SHIFTS = Ractor.make_shareable(OPL2::ATTACK_STEP_SHIFTS.flatten)
 
     # +b+ is the routine's builder. +prefix+ names this chip's tables and lists apart from any
     # other's, +clock+ (OPL2.clock) is how often #step is called, and +count+ how many operators the
@@ -45,11 +50,11 @@ module Wolf3D
       @sine = @b.table(:"#{prefix}_sine", OPL2::SINE, width: :half)
       @gain = @b.table(:"#{prefix}_gain", OPL2::GAIN, width: :half)
       @fall = @b.table(:"#{prefix}_fall", clock.fall, width: :word)
-      @rise = @b.table(:"#{prefix}_rise", clock.rise, width: :word)
-      @attack_loss = @b.table(:"#{prefix}_attack_loss", OPL2::ATTACK_LOSS, width: :half)
+      @attack_shifts = @b.table(:"#{prefix}_attack_shift", ATTACK_SHIFTS, width: :byte)
       @doubled_multiples = @b.table(:"#{prefix}_doubled_multiple", OPL2::DOUBLED_MULTIPLES, width: :byte)
-      @key_scale_loss = @b.table(:"#{prefix}_key_scale_loss", OPL2::KEY_SCALE_LOSS, width: :byte)
+      @key_scale_loss = @b.table(:"#{prefix}_key_scale_loss", OPL2::KEY_SCALE_LOSS, width: :half)
       @phase_ratio = clock.phase_ratio
+      @native_steps = clock.native_steps
       @ops = Operators.new(*Operators.members.map do |field|
         @b.list(:"_#{prefix}_#{field}", capacity: count, full_of: 0)
       end)
@@ -75,14 +80,16 @@ module Wolf3D
       @ops.wave[op] = 0
 
       @ops.step[op] = 0
-      @ops.rise[op] = 0
+      @ops.attack_rate[op] = 0
       @ops.decay_fall[op] = 0
       @ops.release_fall[op] = 0
       @ops.scale_loss[op] = 0
 
       @ops.stage[op] = OPL2::OFF
       @ops.loss[op] = OPL2::SILENT << OPL2::ENVELOPE_BITS
-      @ops.risen[op] = 0
+      @ops.native_clock[op] = 0
+      @ops.chip_samples[op] = 0
+      @ops.chip_timer[op] = 0
 
       @ops.phase[op] = 0
       retune(op)
@@ -127,11 +134,17 @@ module Wolf3D
     def key_on(op)
       stage = @ops.stage[op]
       if stage == OPL2::OFF || stage == OPL2::RELEASE
-        @ops.risen[op] = 0
+        @ops.phase[op] = 0
+        @ops.chip_samples[op] = 0
+        @ops.chip_timer[op] = 0
+        @ops.native_clock[op] = 0
         if @ops.attack[op] == OPL2::FASTEST_REGISTER
           @ops.stage[op] = OPL2::DECAY
           @ops.loss[op] = 0
         else
+          # The attack goes on from the loss the operator has: a note struck again while the last
+          # is dying away rises from where it is.
+          @ops.loss[op] = OPL2::SILENT << OPL2::ENVELOPE_BITS if stage == OPL2::OFF
           @ops.stage[op] = OPL2::ATTACK
         end
       end
@@ -192,7 +205,7 @@ module Wolf3D
       key_code = (block * 2) | ((fnum >> 9) & 1)
       offset = key_code >> 2
       offset = key_code if @ops.key_scale_rate[op] == 1
-      @ops.rise[op] = @rise[rate(@ops.attack[op], offset)]
+      @ops.attack_rate[op] = rate(@ops.attack[op], offset)
       @ops.decay_fall[op] = @fall[rate(@ops.decay[op], offset)]
       @ops.release_fall[op] = @fall[rate(@ops.release[op], offset)]
       @ops.scale_loss[op] = scale_loss(op)
@@ -249,19 +262,78 @@ module Wolf3D
       end
     end
 
-    # OPL2::Operator#rise.
+    # OPL2::Operator#rise: the chip's own samples of an attack that fall within one of the routine's.
     def rise(op)
-      rise = @ops.rise[op]
-      if rise > 0
-        risen = @ops.risen[op] + rise
-        @ops.risen[op] = risen
-        if risen >= OPL2::ATTACK_FULL
-          @ops.loss[op] = 0
-          @ops.stage[op] = OPL2::DECAY
-        else
-          @ops.loss[op] = @attack_loss[risen >> OPL2::ATTACK_PLACE_BITS] << OPL2::ENVELOPE_BITS
+      if @ops.attack_rate[op] >= OPL2::SLOWEST_RATE
+        native = @ops.native_clock[op] + @native_steps
+        while native >= OPL2::NATIVE_STEP_ONE && @ops.stage[op] == OPL2::ATTACK
+          native -= OPL2::NATIVE_STEP_ONE
+          attack_step(op)
         end
+        @ops.native_clock[op] = native
       end
+    end
+
+    # OPL2::Operator#attack_step.
+    def attack_step(op)
+      high = @ops.attack_rate[op] >> 2
+      low = @ops.attack_rate[op] & 3
+      place = @ops.chip_samples[op]
+      @ops.chip_samples[op] = place + 1
+      if high >= OPL2::ATTACK_FASTEST_HIGH
+        @ops.loss[op] = 0
+        @ops.stage[op] = OPL2::DECAY
+      else
+        shift = 0
+        if high < OPL2::ATTACK_EACH_SAMPLE_HIGH
+          shift = attack_shift_for_slow_rates(op, high, low, place)
+        else
+          shift = attack_shift_for_fast_rates(high, low, place)
+        end
+        take_attack_step(op, shift) if shift != 0
+      end
+    end
+
+    # What one step of the envelope generator takes off the loss, +shift+ times as much as at its
+    # least, and the decay once nothing is left.
+    def take_attack_step(op, shift)
+      now = @ops.loss[op] >> OPL2::ENVELOPE_BITS
+      loss = now - ((((now + 1) << shift) + 15) >> 4)
+      if loss > 0
+        @ops.loss[op] = loss << OPL2::ENVELOPE_BITS
+      else
+        @ops.loss[op] = 0
+        @ops.stage[op] = OPL2::DECAY
+      end
+    end
+
+    # OPL2::Operator#attack_shift_for_slow_rates.
+    def attack_shift_for_slow_rates(op, high, low, place)
+      shift = 0
+      if (place & 1) == 1
+        timer = @ops.chip_timer[op] + 1
+        @ops.chip_timer[op] = timer
+        # One more than the noughts the timer ends in.
+        length = 1
+        while (timer & 1) == 0
+          timer >>= 1
+          length += 1
+        end
+        length = 0 if length > 12
+        reached = high + length
+        shift = 1 if reached == 12
+        shift = (low >> 1) & 1 if reached == 13
+        shift = low & 1 if reached == 14
+      end
+      shift
+    end
+
+    # OPL2::Operator#attack_shift_for_fast_rates.
+    def attack_shift_for_fast_rates(high, low, place)
+      shift = (high & 3) + @attack_shifts[(low * 4) + (place & 3)]
+      shift = 3 if shift > 3
+      shift = place & 1 if shift == 0
+      shift
     end
 
     # One sample down toward +floor+ by +fall+; the caller asks whether the loss has got there
