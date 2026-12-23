@@ -47,8 +47,8 @@ module Wolf3D
       @height = height
       @walls = walls
       @things = things
-      # Worked out once while building: the game asks where the player starts and where an episode
-      # ends as it plays too, and a scan of the map is not something the console does.
+      # Worked out here, in setup, and not on the first ask. A `@x ||=` first reached as the game
+      # plays makes a hidden variable the save check does not find kept, and it refuses the game.
       @start = each_cell.filter_map { |x, y| FACINGS[thing_code(x, y)]&.then { |f| Start.new(x: x, y: y, facing: f) } }.first
       @exits = each_cell.select { |x, y| exit?(x, y) }
     end

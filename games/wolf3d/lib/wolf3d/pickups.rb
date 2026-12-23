@@ -194,7 +194,7 @@ module Wolf3D
     def drops_machine_gun? = @floors.kinds.any? { |name| Enemy[name].leaves == :machine_gun }
 
     # ...and does anything leave a key? Only a boss does, so a cartridge with no boss floor on it
-    # emits none of the arm above and pays nothing for it.
+    # emits none of the arm in take_guard_drop below and pays nothing for it.
     def drops_gold_key? = @floors.kinds.any? { |name| Enemy[name].leaves == :gold_key }
 
     # How many pieces the busiest floor holds, which is what the list of what has been taken is
