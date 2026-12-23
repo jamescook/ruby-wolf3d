@@ -103,13 +103,6 @@ module Wolf3D
       @lives = lives
       @this_floor = this_floor
       @pool = pool
-      # Facts about the floors, settled while building and only read as the game plays.
-      @machine_gun_dropped = @floors.kinds.any? { |name| Enemy[name].leaves == :machine_gun }
-      @gold_key_dropped = @floors.kinds.any? { |name| Enemy[name].leaves == :gold_key }
-      # How many pieces the busiest floor holds, which is what the list of what has been taken is
-      # sized for. Read off the scenery this asked for rather than the floor's own, since a floor
-      # that was handed none is read for itself.
-      @most_pieces = @floors.holding.room_for(:pieces) || [@floors.map { |floor| scenery_of(floor).count }.max, 1].max
       declare
     end
 
@@ -136,7 +129,7 @@ module Wolf3D
     # dropped need nothing said about them here: each is a field of the guard who left it, and
     # putting the guards back puts it back with him.
     def restore_pieces
-      @b.repeat(@most_pieces) { |piece| @taken[piece] = 0 }
+      @b.repeat(most_pieces) { |piece| @taken[piece] = 0 }
     end
 
     # ONE PASS OF THE GAME LOOP: what am I standing on, and what does it give me.
@@ -197,6 +190,18 @@ module Wolf3D
 
     private
 
+    # Does anything on this cartridge leave a gun behind at all?
+    def drops_machine_gun? = @floors.kinds.any? { |name| Enemy[name].leaves == :machine_gun }
+
+    # ...and does anything leave a key? Only a boss does, so a cartridge with no boss floor on it
+    # emits none of the arm above and pays nothing for it.
+    def drops_gold_key? = @floors.kinds.any? { |name| Enemy[name].leaves == :gold_key }
+
+    # How many pieces the busiest floor holds, which is what the list of what has been taken is
+    # sized for. Read off the scenery this asked for rather than the floor's own, since a floor
+    # that was handed none is read for itself.
+    def most_pieces = @floors.holding.room_for(:pieces) || [@floors.map { |floor| scenery_of(floor).count }.max, 1].max
+
     # ONE TABLE READ AND ONE TEST is nearly all of it, on nearly every pass. The floor is asked
     # what lies on the cell under the player's feet rather than every thing on the floor being
     # asked where it is — a real floor holds a few hundred pieces, and walking that list every
@@ -243,7 +248,7 @@ module Wolf3D
 
       # WHAT HAS BEEN TAKEN, which is the only thing about a floor's things that ever changes.
       # One floor's worth, since only one is ever being played.
-      room = @most_pieces
+      room = most_pieces
       @taken = @lasting.list :thing_gone, capacity: room, width: :byte
       room.times { @taken << 0 }
 
@@ -392,14 +397,14 @@ module Wolf3D
     # with no SS on any floor emits only the first arm and pays nothing for the second.
     def take_guard_drop(guard)
       @took = 0
-      unless (@weapons && @machine_gun_dropped) || @gold_key_dropped
+      unless (@weapons && drops_machine_gun?) || drops_gold_key?
         give_ammunition(DROPPED_ROUNDS)
         guard_left_nothing_now(guard)
         return
       end
 
       give_ammunition(DROPPED_ROUNDS) if guard.dropped == CLIP_LEFT
-      if @weapons && @machine_gun_dropped && guard.dropped == MACHINE_GUN_LEFT
+      if @weapons && drops_machine_gun? && guard.dropped == MACHINE_GUN_LEFT
         # A gun off the floor is always taken, rounds or no rounds — the same rule as one the
         # level put there.
         give_ammunition(WEAPON_ROUNDS)
@@ -408,7 +413,7 @@ module Wolf3D
       end
       # THE GOLD KEY OFF A BOSS, which is always taken — a key is the one thing you can never be
       # too full of, and it is the way out of the floor he was standing in.
-      if @gold_key_dropped && guard.dropped == GOLD_KEY_LEFT
+      if drops_gold_key? && guard.dropped == GOLD_KEY_LEFT
         @player.keys = @player.keys | FirstPerson::KEY_BITS.fetch(:gold)
         @took = 1
       end
@@ -418,8 +423,8 @@ module Wolf3D
     # What he left has gone from the floor, if it was taken, and that is a pickup like any other.
     def guard_left_nothing_now(guard)
       if @took == 1
-        @sounds&.play_adlib_named(:key) if @gold_key_dropped && guard.dropped == GOLD_KEY_LEFT
-        @sounds&.play_adlib_named(:machine_gun) if @weapons && @machine_gun_dropped && guard.dropped == MACHINE_GUN_LEFT
+        @sounds&.play_adlib_named(:key) if drops_gold_key? && guard.dropped == GOLD_KEY_LEFT
+        @sounds&.play_adlib_named(:machine_gun) if @weapons && drops_machine_gun? && guard.dropped == MACHINE_GUN_LEFT
         @sounds&.play_adlib_named(:ammo) if guard.dropped == CLIP_LEFT
         guard.dropped = NOTHING_LEFT
         @flash.bonus

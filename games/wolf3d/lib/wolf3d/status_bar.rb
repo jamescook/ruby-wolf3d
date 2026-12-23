@@ -228,8 +228,6 @@ module Wolf3D
     def initialize(build:, top:, player:, lives:, weapons:, art: nil, source: Source::BAKED)
       @b = build
       @top = top
-      # Read once while building, as the game cannot look a font up by name as it plays.
-      @font = VBlank::Graphics::Fonts.get(FONT)
       @screen = ScreenLayout.of(build)
       @across = @screen.screen_w
       @height = @screen.bar_h
@@ -454,7 +452,7 @@ module Wolf3D
     end
 
     def colour(index) = Palette.game[index]
-    def font = @font
+    def font = VBlank::Graphics::Fonts.get(FONT)
 
     # Centred in its own field, which is what keeps the bar looking arranged as the numbers grow
     # and shrink. A figure reserves room for every digit it could reach, so the width is the
