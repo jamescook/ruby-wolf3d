@@ -38,8 +38,8 @@ module Wolf3D
     def initialize(level)
       @level = level
       @levers = level.each_cell.filter_map { |x, y| Lever.new(x: x, y: y) if switch?(x, y) }
-      # Worked out here, in setup, and not on the first ask. A `@x ||=` first reached as the game
-      # plays makes a hidden variable the save check does not find kept, and it refuses the game.
+      # Worked out here, in setup, the way Level works out its start and exits. A change to `||=`
+      # needs a build of all sixty floors to check it: see the comment there.
       @secret_cars = find_secret_cars
     end
 

@@ -47,8 +47,9 @@ module Wolf3D
       @height = height
       @walls = walls
       @things = things
-      # Worked out here, in setup, and not on the first ask. A `@x ||=` first reached as the game
-      # plays makes a hidden variable the save check does not find kept, and it refuses the game.
+      # Must be worked out here, in setup, and not with a `||=` on the first ask. With `||=`,
+      # VBlank refuses the game at a line that reads neither of them (Rooms#always_joined), and
+      # only in the build of all sixty floors: every small slice still builds.
       @start = each_cell.filter_map { |x, y| FACINGS[thing_code(x, y)]&.then { |f| Start.new(x: x, y: y, facing: f) } }.first
       @exits = each_cell.select { |x, y| exit?(x, y) }
     end
