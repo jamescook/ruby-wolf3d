@@ -9,19 +9,20 @@
 # file run on its own.
 require "bundler/setup"
 
-# YJIT ON, for everything that loads the game but the suite: a build, a tool, a film. Building is
-# plain Ruby doing arithmetic in loops (the AdLib chip, the atlases, the unpacking routine played
-# as Ruby), which is the work a JIT is for, and the chip renders in about half the time with it.
-# A Ruby built without it carries on as it was.
-#
-# NOT UNDER MINITEST, which the test setup loads before this file. The suite plays its tests in a
-# pool of Ractors, and YJIT's compiled code is shared between them under one lock: measured, the
-# check before a commit took several times as long with it on.
-RubyVM::YJIT.enable if defined?(RubyVM::YJIT) && !RubyVM::YJIT.enabled? && !defined?(Minitest)
-
 # The framework, as any other game built on it would have it: a gem, resolved by the Gemfile
 # beside this file. The public entry point only, never its internals.
 require "vblank"
+
+# YJIT on, for everything that loads the game but the suite: a build, a tool, a film. Building is
+# plain Ruby doing arithmetic in loops (the AdLib chip, the atlases, the unpacking routine played
+# as Ruby), which is the work a JIT is for, and the chip renders in about half the time with it.
+# VBlank turns it on, with the number of calls it found best for a build. A Ruby built without it
+# carries on as it was.
+#
+# Not under minitest, which the test setup loads before this file. The suite plays its tests in a
+# pool of Ractors, and YJIT's compiled code is shared between them under one lock: the check before
+# a commit takes several times as long with it on.
+VBlank::Cartridge::BuildYJIT.enable unless defined?(Minitest)
 
 require "digest"
 require "fileutils"
@@ -35,7 +36,7 @@ require_relative "wolf3d/palette"
 require_relative "wolf3d/level"
 require_relative "wolf3d/maps"
 # ...and the same planes unpacked by the game itself, for a shell's data pack.
-VBlank.require_game_file "wolf3d/map_plane_format"
+require_relative "wolf3d/map_plane_format"
 require_relative "wolf3d/vswap"
 require_relative "wolf3d/adlib_sounds"
 require_relative "wolf3d/adlib_effect_player"
@@ -50,7 +51,7 @@ require_relative "wolf3d/doors"
 require_relative "wolf3d/pushwalls"
 require_relative "wolf3d/elevator"
 # ...after the doors, whose panels are the only thing that joins one room to the next.
-VBlank.require_game_file "wolf3d/rooms"
+require_relative "wolf3d/rooms"
 # WHAT THE FIVE KINDS OF ENEMY ARE, then how a cartridge lays their states out, then how a floor
 # is read for them. Each needs the one before it.
 require_relative "wolf3d/enemy"
@@ -67,87 +68,87 @@ require_relative "wolf3d/bar_art"
 require_relative "wolf3d/menu_art"
 # Must load before the bar and the view, which are laid out by it.
 require_relative "wolf3d/screen_layout"
-VBlank.require_game_file "wolf3d/status_bar"
-VBlank.require_game_file "wolf3d/play_border"
+require_relative "wolf3d/status_bar"
+require_relative "wolf3d/play_border"
 # ...and before every part of the game that declares state a saved game holds.
-VBlank.require_game_file "wolf3d/this_floor"
+require_relative "wolf3d/this_floor"
 # ...and the same numbers worked out by the game itself, for a whole build's data pack.
-VBlank.require_game_file "wolf3d/floor_unpacking"
+require_relative "wolf3d/floor_unpacking"
 # ...and VSWAP's pictures, the other part of that pack, which DataPack declares.
-VBlank.require_game_file "wolf3d/picture_unpacking"
-VBlank.require_game_file "wolf3d/sound_unpacking"
+require_relative "wolf3d/picture_unpacking"
+require_relative "wolf3d/sound_unpacking"
 # The chip's operators as game code, which the effects and the music are played through.
-VBlank.require_game_file "wolf3d/opl2_routine"
-VBlank.require_game_file "wolf3d/adlib_unpacking"
-VBlank.require_game_file "wolf3d/music_unpacking"
-VBlank.require_game_file "wolf3d/vgagraph_unpacking"
-VBlank.require_game_file "wolf3d/bar_unpacking"
-VBlank.require_game_file "wolf3d/small_letter_unpacking"
-VBlank.require_game_file "wolf3d/end_article_unpacking"
-VBlank.require_game_file "wolf3d/data_pack"
+require_relative "wolf3d/opl2_routine"
+require_relative "wolf3d/adlib_unpacking"
+require_relative "wolf3d/music_unpacking"
+require_relative "wolf3d/vgagraph_unpacking"
+require_relative "wolf3d/bar_unpacking"
+require_relative "wolf3d/small_letter_unpacking"
+require_relative "wolf3d/end_article_unpacking"
+require_relative "wolf3d/data_pack"
 # ...and where the view's walls and things come from, baked or from that pack.
-VBlank.require_game_file "wolf3d/view_pictures"
-VBlank.require_game_file "wolf3d/menu_pictures"
-VBlank.require_game_file "wolf3d/bar_pictures"
-VBlank.require_game_file "wolf3d/small_letter_pictures"
-VBlank.require_game_file "wolf3d/alphabets"
-VBlank.require_game_file "wolf3d/article_pages"
+require_relative "wolf3d/view_pictures"
+require_relative "wolf3d/menu_pictures"
+require_relative "wolf3d/bar_pictures"
+require_relative "wolf3d/small_letter_pictures"
+require_relative "wolf3d/alphabets"
+require_relative "wolf3d/article_pages"
 # ...and where its tables come from, baked or from that pack, after both.
-VBlank.require_game_file "wolf3d/floor_tables"
+require_relative "wolf3d/floor_tables"
 # ...and its sounds and music.
-VBlank.require_game_file "wolf3d/recordings"
+require_relative "wolf3d/recordings"
 # ...and the one choice between baking and the pack, which hands each part its own of those.
-VBlank.require_game_file "wolf3d/source"
+require_relative "wolf3d/source"
 require_relative "wolf3d/lasting_state"
 # What the player set in the menus, which the sounds, the music and the high scores read too.
-VBlank.require_game_file "wolf3d/settings"
-VBlank.require_game_file "wolf3d/player"
-VBlank.require_game_file "wolf3d/guard_pool"
+require_relative "wolf3d/settings"
+require_relative "wolf3d/player"
+require_relative "wolf3d/guard_pool"
 # ...and two small things the rest of the game tells: the screen, about a hit or a pickup, and the
 # score, about points.
-VBlank.require_game_file "wolf3d/screen_flash"
-VBlank.require_game_file "wolf3d/scoring"
-VBlank.require_game_file "wolf3d/floor_records"
+require_relative "wolf3d/screen_flash"
+require_relative "wolf3d/scoring"
+require_relative "wolf3d/floor_records"
 require_relative "wolf3d/floor_report"
-VBlank.require_game_file "wolf3d/first_person"
+require_relative "wolf3d/first_person"
 # ...after the view, whose height is what the gun's square is scaled to.
-VBlank.require_game_file "wolf3d/weapons"
+require_relative "wolf3d/weapons"
 # ...after the view, whose constants say how big the part of the screen that goes red is.
-VBlank.require_game_file "wolf3d/fizzle"
-VBlank.require_game_file "wolf3d/dying"
+require_relative "wolf3d/fizzle"
+require_relative "wolf3d/dying"
 # ...and after dying, which is the only thing that ever spends one.
-VBlank.require_game_file "wolf3d/lives"
+require_relative "wolf3d/lives"
 # ...and its sibling, the other way a game can stop. After lives, whose new game it begins.
-VBlank.require_game_file "wolf3d/victory"
-VBlank.require_game_file "wolf3d/victory_march"
+require_relative "wolf3d/victory"
+require_relative "wolf3d/victory_march"
 # ...and what starts play again after either of them, or at the bottom of a lift.
-VBlank.require_game_file "wolf3d/playthrough"
+require_relative "wolf3d/playthrough"
 # ...and the screen a lift arrives at, which hands on to the playthrough, and what it is written in.
-VBlank.require_game_file "wolf3d/big_lettering"
-VBlank.require_game_file "wolf3d/tally"
+require_relative "wolf3d/big_lettering"
+require_relative "wolf3d/tally"
 # ...and after the view, whose START_HEALTH and KEY_BITS say what a full player is and what a key
 # is worth, and after lives, which a one-up on the floor hands another of.
-VBlank.require_game_file "wolf3d/pickups"
-VBlank.require_game_file "wolf3d/music"
-VBlank.require_game_file "wolf3d/sounds"
+require_relative "wolf3d/pickups"
+require_relative "wolf3d/music"
+require_relative "wolf3d/sounds"
 # ...after the view, whose constants they share: the three agree about how wide the lens is, and
 # where the middle of the screen falls is what a shot is aimed by.
-VBlank.require_game_file "wolf3d/billboards"
+require_relative "wolf3d/billboards"
 # ...and the guards' mind after what it hands things to: what they throw, and how a boss's fall ends.
-VBlank.require_game_file "wolf3d/thrown"
-VBlank.require_game_file "wolf3d/death_cam"
-VBlank.require_game_file "wolf3d/guard_mind"
+require_relative "wolf3d/thrown"
+require_relative "wolf3d/death_cam"
+require_relative "wolf3d/guard_mind"
 require_relative "wolf3d/map_view"
 require_relative "wolf3d/palette_view"
 require_relative "wolf3d/art_view"
 # ...after the view, which the menus put themselves in front of and hand a game back to.
-VBlank.require_game_file "wolf3d/saved_games"
-VBlank.require_game_file "wolf3d/small_letters"
-VBlank.require_game_file "wolf3d/high_scores"
+require_relative "wolf3d/saved_games"
+require_relative "wolf3d/small_letters"
+require_relative "wolf3d/high_scores"
 require_relative "wolf3d/end_article"
-VBlank.require_game_file "wolf3d/episode_end"
-VBlank.require_game_file "wolf3d/menus"
-VBlank.require_game_file "wolf3d/title"
+require_relative "wolf3d/episode_end"
+require_relative "wolf3d/menus"
+require_relative "wolf3d/title"
 # Reads the screens, the weapons and the keys by the names those files give them. Not on the
 # cartridge: it drives one from outside, for tools/play_shareware.rb.
 require_relative "wolf3d/pilot"

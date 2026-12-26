@@ -11,7 +11,7 @@ module Wolf3D
   # however many operators it plays, and a loop over them is a loop as it runs, never the method
   # written out once for each.
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it.
   class Opl2Routine
     # One list of each, an item per operator.

@@ -15,7 +15,7 @@ module Wolf3D
   # that many copies of it in the routine. Instead the chunks this pack wants are a table
   # (#chunk_jobs) and one walk runs in a loop over it, each byte going where its kind of chunk says.
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads, or a loop changes, is one of
   # its game_variables.
   class VgagraphUnpacking

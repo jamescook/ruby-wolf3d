@@ -9,7 +9,7 @@ module Wolf3D
   # bytes) and a length (two) for every page (wolf4sdl: id_pm.cpp, PM_Startup; Wolf3D::Vswap reads
   # the same). The walls are the pages before the first sprite.
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables.
   class PictureUnpacking
     # VSWAP's header: its page count, the first sprite's page and the first sound's (wolf4sdl:

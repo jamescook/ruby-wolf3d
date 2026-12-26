@@ -21,7 +21,6 @@ class TestMusic < Minitest::Test
   # Plays the first floor for ten frames and then the second.
   def game_with(setting:, tracks: HeldTracks.new(Music::GETTHEM, Music::SEARCHN))
     VBlank.game("MUSIC", consoles: %i[gba]) do
-      enable_sound
       settings = Wolf3D::Settings.new(sound: setting)
       music = Music.new(build: self, recordings: Wolf3D::Recordings::Baked.new(self, music: tracks), floors: [Floor.new(0), Floor.new(1)],
                         settings: settings)

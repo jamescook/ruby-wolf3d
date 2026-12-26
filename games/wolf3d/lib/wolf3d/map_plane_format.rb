@@ -12,8 +12,8 @@ module Wolf3D
   #
   #   gamemaps.unpack_map_plane at: where, into: pack[:walls], start: cells * 2 * floor, tag: rlew_tag
   #
-  # Each cell is two bytes in the slot, low byte first. This file is game code
-  # (VBlank.require_game_file): each `if` here is a branch of the routine.
+  # Each cell is two bytes in the slot, low byte first. This file is game code: each `if` here is a
+  # branch of the routine.
   module MapPlaneFormat
     extend VBlank::Original::Packing::Format
     unpacks :map_plane, tag: 0xABCD

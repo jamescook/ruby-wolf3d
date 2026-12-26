@@ -16,7 +16,7 @@ module Wolf3D
   # (nought for an effect this copy lacks, or one that makes no sound), the frames its notes last
   # and its priority, which are AdlibSounds::Recording's.
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables.
   class AdlibUnpacking
     # The effect being played (#render): how many samples of its room are written, how many reach

@@ -7,7 +7,7 @@ module Wolf3D
   # trimmed build. All of them in one slot of pixels, small_letter_pictures, each row by row at its
   # own place (.letters).
   #
-  # This file is game code (VBlank.require_game_file): every loop is a repeat of the routine's.
+  # This file is game code: every loop is a repeat of the routine's.
   class SmallLetterUnpacking
     FONT = 0
     HEIGHT = Vgagraph::FONT_HEIGHTS.fetch(FONT)

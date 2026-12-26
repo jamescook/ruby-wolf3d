@@ -8,7 +8,7 @@ module Wolf3D
   # width with the plate beside it; and a groove cut out of the plate's first rule. All of it in one
   # slot of pixels, bar_pictures, each piece row by row at its own place (.pieces).
   #
-  # This file is game code (VBlank.require_game_file): every loop is a repeat of the routine's.
+  # This file is game code: every loop is a repeat of the routine's.
   class BarUnpacking
     # ONE PIECE OF THE SLOT: its name, where it starts, its width and height, and what it is made of:
     # +pictures+, each drawn at +width+ / their count across, or +cut+, a box [x, y] of the plate.

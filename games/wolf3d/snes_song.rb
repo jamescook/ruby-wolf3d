@@ -16,7 +16,6 @@ module Wolf3D
   SNES_SONG = VBlank.game("WOLF3D SONG", consoles: %i[snes]) do
     track = setting :track, Music::GETTHEM
     converted = Opl2Score.new(Wolf3D.adlib_music.writes(Integer(track)))
-    enable_sound
     names = converted.declare_instruments(self, :song)
     music = songs :music, [converted.score(names, plays_once: true)]
     game_loop { music.play 0 }

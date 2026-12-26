@@ -8,7 +8,7 @@ module Wolf3D
   # EVERY SLOT IS SIZED FOR SIXTY FLOORS whichever release is loaded, and the release's own count is
   # a number in the pack, so the shareware's ten floors and the six episodes' sixty fill one shape.
   #
-  # This file is game code (VBlank.require_game_file): a `while` or an `if` on a number the routine
+  # This file is game code: a `while` or an `if` on a number the routine
   # reads is a loop or a branch in it, and a number one method sets and another reads, or a loop
   # changes, is one of its game_variables.
   class FloorUnpacking

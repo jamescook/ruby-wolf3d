@@ -26,7 +26,7 @@ module Wolf3D
   # in memory, so a sound starting on one runs on into whatever page next holds bytes: the next
   # sound the shareware ships, or at the last the index itself (its 184-byte scraps).
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables.
   class SoundUnpacking
     # VSWAP's header: its page count and the first sound's page (wolf4sdl: id_pm.cpp, PM_Startup's

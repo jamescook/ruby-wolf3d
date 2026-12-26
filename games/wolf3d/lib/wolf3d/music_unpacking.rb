@@ -21,7 +21,7 @@ module Wolf3D
   # runs (one program plays every piece), and its room and its length are its pieces of the two
   # slots, written from nought.
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables. The
   # chip's nine channels are lists with an item per channel, and its eighteen operators a bank of
   # Opl2Routine's, channel c's modulator operator 2c and its carrier 2c + 1: a write to the chip

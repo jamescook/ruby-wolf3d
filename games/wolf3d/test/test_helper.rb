@@ -43,7 +43,7 @@ require_relative "support/dying_scene"
 require_relative "support/death_cam_scene"
 require_relative "support/shot_guard_scene"
 require_relative "support/unpacked_pack"
-VBlank.require_game_file "support/counting_worlds"
+require_relative "support/counting_worlds"
 
 module Wolf3DTest
   include Field

@@ -15,7 +15,7 @@ module Wolf3D
   # and a blank line for every one after the first, ^P a new page, and a page's lines going on to
   # another past EpisodeEnd::LINES (EndArticle.pages, .wrap).
   #
-  # This file is game code (VBlank.require_game_file): an `if` on a number the routine reads is a
+  # This file is game code: an `if` on a number the routine reads is a
   # branch in it, and a number one method sets and another reads is one of its game_variables.
   class EndArticleUnpacking
     # Where the passes stand in the list: how many bytes it holds, and the place each pass reads

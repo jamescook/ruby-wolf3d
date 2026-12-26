@@ -78,7 +78,6 @@ class TestOpl2ScoreOnSuperNintendo < Minitest::Test
   def super_nintendo_cartridge
     converted = Wolf3D::Opl2Score.new(WRITES)
     game = VBlank.game("OPL2 SCORE", consoles: %i[snes]) do
-      enable_sound
       names = converted.declare_instruments(self, :opl2_test)
       music = songs :music, [converted.score(names, plays_once: true)]
       game_loop { music.play 0 }

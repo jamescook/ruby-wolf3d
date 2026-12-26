@@ -239,10 +239,9 @@ module Wolf3D
     # Turns sound on. On the Advance's cartridge the sound driver keeps it, waking once a frame at
     # the rate the screen is drawn: 16,777,216 cycles a second, 280,896 to a frame. Effects and songs
     # are asked plainly, so on the driver one starts at the first wake after the pass that asks.
-    # `this_frame: true` would start it at the call, and that costs frames in a fight. Must run
+    # `now: true` would start it at the call, and that costs frames in a fight. Must run
     # before the first effect or song is declared.
     def turn_sound_on
-      @b.enable_sound
       @b.sound_driver interrupts_per_second: SOUND_WAKES_PER_SECOND if @on_driver
     end
 
