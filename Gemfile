@@ -7,7 +7,7 @@ source "https://rubygems.org"
 # tested on, and another commit in the checkout beside this one changes nothing here. To move the
 # pin, edit VBLANK_PIN and run `bundle install`. WOLF3D_VBLANK points at a checkout as it stands
 # instead, for trying a VBlank change before it is committed.
-VBLANK_PIN = "cfa194f460a3f54541e4697018d5881baaeee599"
+VBLANK_PIN = "4fa6b39b0cb46826b8890b151cae1678e70e3e5d"
 
 # The pin comes from the sibling checkout when there is one, so a commit there need not be pushed
 # to be pinned; a clone with none beside it fetches the pin from GitHub.
